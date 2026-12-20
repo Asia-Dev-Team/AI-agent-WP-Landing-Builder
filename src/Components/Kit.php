@@ -26,7 +26,8 @@ use AsiaDevTeam\LandingBuilder\Schema\SchemaRegistry;
 final class Kit
 {
 	/**
-	 * Filter of the actions module (F): attributes of an element for the node's actions.
+	 * Filter of the actions module (F): attributes of an element for the node's actions (asked for every node when
+	 * the page has actions: a node may be the target of a show / hide / toggle action of another one).
 	 * apply_filters(ACTION_FILTER, array $attrs, array $node, RenderContext $ctx): array
 	 * Allowed result keys: href, target, rel, download, hreflang, type, referrerpolicy, command,
 	 * commandfor, popovertarget, popovertargetaction, title, aria-*, data-* (data-trl-* included).
@@ -140,6 +141,22 @@ final class Kit
 		}
 	}
 
+	/**
+	 * Client visibility of the page (assets/js/visibility.js, loaded in <head>): a node whose visibility is decided
+	 * in the browser before the first paint — $entry {when?: conditions, remember?: true (a state remembered by a
+	 * show / hide / toggle action with persist applies)} for element $elementId; without a node — only the runtime
+	 * (show / hide / toggle / set_var actions of the page). Entries of one node merge.
+	 */
+	public function clientVisibility(RenderContext $ctx, ?string $nodeId = null, ?string $elementId = null, array $entry = []): void
+	{
+		$s = $this->state($ctx);
+		$s->clientVisibility = true;
+		if ($nodeId === null || $nodeId === '' || $elementId === null || $elementId === '' || $entry === []) {
+			return;
+		}
+		$s->visibility[$nodeId] = array_replace($s->visibility[$nodeId] ?? [], ['el' => $elementId], $entry);
+	}
+
 	public function nodeCss(RenderContext $ctx, string $key, string $css): void
 	{
 		$this->state($ctx)->nodeCss[$key] = $css;
@@ -174,6 +191,17 @@ final class Kit
 					$a[$k] = $v;
 				}
 			}
+		}
+		$initial = $node['visibility']['initial'] ?? null;
+		if ($initial === 'hidden') {
+			$a['hidden'] = true;
+		} elseif ($initial === 'visible') {
+			unset($a['hidden']);
+		}
+		$when = $node['visibility']['when'] ?? null;
+		if (is_array($when) && $when !== []) {
+			// a state remembered for this node id (show / hide / toggle with persist, on any landing of the project) wins
+			$this->clientVisibility($ctx, $nodeId, (string) $this->elementId($node, $ctx, true), ['when' => array_values($when), 'remember' => true]);
 		}
 		$id = $this->elementId($node, $ctx);
 		if ($id !== null) {
@@ -226,7 +254,8 @@ final class Kit
 	 */
 	public function actionAttrs(array $node, RenderContext $ctx): array
 	{
-		if (self::idList($node['actions'] ?? []) === [] || !function_exists('apply_filters')) {
+		// a node without actions of its own is asked too when the page has actions: it may be the target of one (show / hide / toggle)
+		if ((self::idList($node['actions'] ?? []) === [] && empty($ctx->state->doc['actions'])) || !function_exists('apply_filters')) {
 			return [];
 		}
 		$cacheKey = 'action:' . (string) ($node['id'] ?? '');

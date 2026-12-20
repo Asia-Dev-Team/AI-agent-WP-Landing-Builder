@@ -37,7 +37,8 @@ use AsiaDevTeam\LandingBuilder\Schema\SchemaRegistry;
  *  5. variables substituted everywhere except the places that must stay literal (Variables);
  *     nodes holding a value hidden by its validity are removed;
  *  6. computed `variables` maps and the `$computed` block:
- *     { mode, now, next_boundary, expiry, validity: [...], hidden_nodes: {...}, pins: {...}, resources: {...}, fixed: {...} }.
+ *     { mode, now, next_boundary, expiry, validity: [...], hidden_nodes: {...}, removed_nodes: {...}, pins: {...},
+ *     resources: {...}, fixed: {...} } — removed_nodes: every node removed with a hidden one (its subtree included).
  *
  * WORKING reads current data (latest resource revisions unless pinned in `uses.resources.<id>.revision`);
  * VERSION reads only ResolveContext::$snapshot.
@@ -195,6 +196,7 @@ final class Resolver implements ResolverInterface
 			'expiry' => $expiry,
 			'validity' => [...$validity, ...$vars->statuses()],
 			'hidden_nodes' => $run->hidden,
+			'removed_nodes' => $run->removed,
 			'pins' => $pins,
 			'resources' => $used,
 			'fixed' => $sources->fixed(),
@@ -308,6 +310,7 @@ final class Resolver implements ResolverInterface
 			if (isset($nodes[$id])) {
 				foreach ($tree->subtree((string) $id) as $n) {
 					$remove[$n] = true;
+					$run->removed[$n] ??= (string) $id;
 				}
 			}
 		}

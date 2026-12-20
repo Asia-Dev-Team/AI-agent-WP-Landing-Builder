@@ -7,6 +7,7 @@ namespace AsiaDevTeam\LandingBuilder\Tests\Data\Resolve;
 use PHPUnit\Framework\Attributes\CoversClass;
 use AsiaDevTeam\LandingBuilder\Data\Resolve\Engine\DependencyScanner;
 use AsiaDevTeam\LandingBuilder\Data\Resolve\Engine\LibraryExpander;
+use AsiaDevTeam\LandingBuilder\Data\Resolve\ResolveResult;
 use AsiaDevTeam\LandingBuilder\Tests\Data\Resolve\Fixture\ResolveTestCase;
 
 /** Linked library components: params, overrides, stable ids, nesting, pinned revisions. */
@@ -148,6 +149,89 @@ final class LibraryTest extends ResolveTestCase
 		$this->rows->seed($self, self::PRJ, 'component', ['root' => 'r', 'nodes' => ['r' => ['id' => 'r', 'type' => 'group', 'children' => ['me']], 'me' => ['id' => 'me', 'type' => 'group', 'children' => [], 'library' => ['ref' => $self, 'mode' => 'linked']]]]);
 		$doc['tree']['nodes']['b']['library'] = ['ref' => $self, 'mode' => 'linked'];
 		self::assertContains('trl_data_library_cycle', self::codes($this->resolve($doc), 'error'));
+	}
+
+	/** Node references from inside instances follow the instance ids (targets of show / hide / toggle actions). */
+	public function testReferencesFromInsideInstancesResolveToInstanceIds(): void
+	{
+		$outer = self::rid(14);
+		$this->rows->seed($outer, self::PRJ, 'component', [
+			'root' => 'box',
+			'nodes' => [
+				'box' => ['id' => 'box', 'type' => 'section', 'children' => ['inner']],
+				'inner' => ['id' => 'inner', 'type' => 'group', 'parent' => 'box', 'children' => [], 'library' => ['ref' => $this->card, 'mode' => 'linked', 'params' => ['title' => 'In']]],
+			],
+		], 'box');
+		$doc = self::doc(['variables' => ['city' => ['type' => 'string', 'value' => 'C']]], [
+			'root' => ['id' => 'root', 'type' => 'section', 'children' => ['b', 'offer', 'offer2']],
+			'b' => ['id' => 'b', 'type' => 'section', 'parent' => 'root', 'children' => [], 'library' => ['ref' => $outer, 'mode' => 'linked']],
+			'offer' => ['id' => 'offer', 'type' => 'group', 'parent' => 'root', 'children' => [], 'library' => ['ref' => $this->card, 'mode' => 'linked', 'params' => ['title' => 'A']]],
+			'offer2' => ['id' => 'offer2', 'type' => 'group', 'parent' => 'root', 'children' => [], 'library' => ['ref' => $this->card, 'mode' => 'linked', 'params' => ['title' => 'B']]],
+		]);
+		$n = $this->resolve($doc)->doc['tree']['nodes'];
+		$r = static fn (string $from, string $ref): ?string => LibraryExpander::resolveRef($n, $from, $ref);
+		self::assertSame('offer__title', $r('offer__btn', 'title'), 'a node of the component — "<instance>__<id>"');
+		self::assertSame('offer', $r('offer__btn', 'card'), 'the root of the component — the instance itself');
+		self::assertSame('offer2__title', $r('offer2__btn', 'title'), 'the same reference in another instance — its own node');
+		self::assertSame('offer2__title', $r('offer__btn', 'offer2__title'), 'a node of another instance — its full id');
+		self::assertSame('root', $r('offer__btn', 'root'), 'a node of the landing');
+		self::assertSame('offer__title', $r('offer', 'title'), 'from the instance node itself');
+		self::assertSame('b__inner__title', $r('b__inner__btn', 'title'), 'nested instance: the innermost component first');
+		self::assertSame('b__inner', $r('b__inner__btn', 'card'), 'nested instance: its root');
+		self::assertSame('b__inner', $r('b__inner__btn', 'inner'), 'a node of the outer component');
+		self::assertSame('b', $r('b__inner__btn', 'box'), 'the root of the outer component');
+		self::assertSame('b__inner__title', $r('b__inner', 'title'), 'from the root of the nested instance');
+		self::assertNull($r('offer__btn', 'nowhere'));
+		self::assertSame('offer__btn', $r('root', 'offer__btn'), 'outside instances — full ids only');
+		self::assertNull($r('root', 'title'));
+	}
+
+	/** A component whose root is itself a linked instance of another component: ids go through both components. */
+	public function testReferencesWhenANestedInstanceIsTheRootOfTheComponent(): void
+	{
+		$wrap = self::rid(15);
+		$this->rows->seed($wrap, self::PRJ, 'component', [
+			'root' => 'r',
+			'nodes' => ['r' => ['id' => 'r', 'type' => 'group', 'children' => [], 'library' => ['ref' => $this->card, 'mode' => 'linked', 'params' => ['title' => 'W']]]],
+		], 'wrap');
+		$doc = self::doc(['variables' => ['city' => ['type' => 'string', 'value' => 'C']]], [
+			'root' => ['id' => 'root', 'type' => 'section', 'children' => ['L']],
+			'L' => ['id' => 'L', 'type' => 'group', 'parent' => 'root', 'children' => [], 'library' => ['ref' => $wrap, 'mode' => 'linked']],
+		]);
+		$n = $this->resolve($doc)->doc['tree']['nodes'];
+		self::assertSame(['L__r__title', 'L__r__btn'], $n['L']['children'], 'ids made by the expander');
+		$r = static fn (string $from, string $ref): ?string => LibraryExpander::resolveRef($n, $from, $ref);
+		self::assertSame('L__r__title', $r('L__r__btn', 'title'), 'a node of the inner component');
+		self::assertSame('L', $r('L__r__btn', 'card'), 'the root of the inner component is the instance');
+		self::assertSame('L', $r('L__r__btn', 'r'), 'the root of the outer component too');
+		self::assertSame('L__r__btn', $r('L', 'btn'), 'from the instance node itself');
+		self::assertNull($r('L__r__btn', 'nowhere'));
+	}
+
+	/** A node of the component removed in this instance (its window) is never taken for a landing node with the same id. */
+	public function testRemovedNodesOfTheComponentStayInsideTheInstance(): void
+	{
+		$box = self::rid(16);
+		$this->rows->seed($box, self::PRJ, 'component', [
+			'root' => 'box',
+			'nodes' => [
+				'box' => ['id' => 'box', 'type' => 'section', 'children' => ['note', 'btn']],
+				'note' => ['id' => 'note', 'type' => 'text', 'parent' => 'box', 'children' => [], 'visibility' => ['validity' => ['from' => '2026-12-25', 'tz' => 'Asia/Jakarta']]],
+				'btn' => ['id' => 'btn', 'type' => 'button', 'parent' => 'box', 'children' => []],
+			],
+		], 'box');
+		$doc = self::doc([], [
+			'root' => ['id' => 'root', 'type' => 'section', 'children' => ['p', 'note']],
+			'p' => ['id' => 'p', 'type' => 'section', 'parent' => 'root', 'children' => [], 'library' => ['ref' => $box, 'mode' => 'linked']],
+			'note' => ['id' => 'note', 'type' => 'text', 'parent' => 'root', 'children' => []],
+		]);
+		$s = $this->resolve($doc);
+		$n = $s->doc['tree']['nodes'];
+		$removed = ResolveResult::removedNodes($s);
+		self::assertSame(['p__note' => 'p__note'], $removed);
+		self::assertSame('p__note', LibraryExpander::resolveRef($n, 'p__btn', 'note', $removed), 'the removed node of this instance');
+		self::assertSame('note', LibraryExpander::resolveRef($n, 'root', 'note', $removed), 'outside the instance — the landing node');
+		self::assertSame('p__note', LibraryExpander::resolveRef($n, 'root', 'p__note', $removed), 'by its full id');
 	}
 
 	public function testExpandedNodesAreLimited(): void

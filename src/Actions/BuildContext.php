@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AsiaDevTeam\LandingBuilder\Actions;
 
+use AsiaDevTeam\LandingBuilder\Data\Resolve\Engine\LibraryExpander;
+
 /**
  * What the action builder needs besides the action: the page (nodes for anchors and modals), how to find other
  * landings, element ids by the rule of the components module, the place of use. The server HTML is the same for
@@ -18,6 +20,8 @@ final class BuildContext
 	 * @param (callable(array, bool): ?string)|null $elementId element id of a node (components toolkit; true — required)
 	 * @param array<string, string> $place node.id, node.name, node.type, node.role, node.tag, action.id, action.name, action.type, placement
 	 * @param array{open?: array<string, string>, map_provider?: string, if_unpublished?: string, home?: string} $defaults
+	 * @param array<string, string> $removed nodes the resolver removed from the tree with a hidden node (validity window,
+	 *        hidden value): id => id of that node (ResolveResult::removedNodes)
 	 */
 	public function __construct(
 		public readonly array $nodes = [],
@@ -26,13 +30,54 @@ final class BuildContext
 		public readonly mixed $elementId = null,
 		public readonly array $place = [],
 		public readonly array $defaults = [],
+		public readonly array $removed = [],
 	) {
 	}
 
 	/** Same context for another place of use. */
 	public function at(array $place): self
 	{
-		return new self($this->nodes, $this->landing, $this->projectId, $this->elementId, $place, $this->defaults);
+		return new self($this->nodes, $this->landing, $this->projectId, $this->elementId, $place, $this->defaults, $this->removed);
+	}
+
+	/**
+	 * Id of the node $ref names from the place of use: inside a linked library component — a node of that component
+	 * (its instance id), else a full id of the page (LibraryExpander::resolveRef); it may be a removed node (see
+	 * $removed). Null — not on the page.
+	 */
+	public function resolveNode(string $ref): ?string
+	{
+		$from = (string) ($this->place['node.id'] ?? '');
+		if ($from !== '' && is_array($this->nodes[$from] ?? null)) {
+			return LibraryExpander::resolveRef($this->nodes, $from, $ref, $this->removed);
+		}
+		return is_array($this->nodes[$ref] ?? null) || array_key_exists($ref, $this->removed) ? $ref : null;
+	}
+
+	/** The node and its ancestors are not hidden (visibility.hidden): its element is in the HTML. */
+	public function rendered(string $id): bool
+	{
+		for ($i = 0; $i < 1000 && is_array($this->nodes[$id] ?? null); $i++) {
+			$n = $this->nodes[$id];
+			if (($n['visibility']['hidden'] ?? false) === true) {
+				return false;
+			}
+			$parent = $n['parent'] ?? null;
+			if (!is_string($parent) || $parent === '') {
+				$parent = null;
+				foreach ($this->nodes as $pid => $p) {
+					if (is_array($p) && in_array($id, (array) ($p['children'] ?? []), true)) {
+						$parent = (string) $pid;
+						break;
+					}
+				}
+			}
+			if ($parent === null) {
+				return true;
+			}
+			$id = $parent;
+		}
+		return true;
 	}
 
 	public function landing(string $id): ?array

@@ -8,7 +8,7 @@ use AsiaDevTeam\LandingBuilder\Core\Render\ComputedState;
 
 /**
  * Reading the `$computed` block the Resolver adds to the computed document (until ComputedState gets its own
- * fields for it): { mode, now, next_boundary, expiry, validity, hidden_nodes, pins, resources, fixed }.
+ * fields for it): { mode, now, next_boundary, expiry, validity, hidden_nodes, removed_nodes, pins, resources, fixed }.
  */
 final class ResolveResult
 {
@@ -55,5 +55,12 @@ final class ResolveResult
 	{
 		$h = self::meta($s)['hidden_nodes'] ?? [];
 		return is_array($h) ? $h : [];
+	}
+
+	/** @return array<string, string> every node removed from the tree (hidden ones and their subtrees): id => id of the hidden node */
+	public static function removedNodes(ComputedState $s): array
+	{
+		$r = self::meta($s)['removed_nodes'] ?? [];
+		return is_array($r) ? $r : [];
 	}
 }

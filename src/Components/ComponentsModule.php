@@ -63,6 +63,7 @@ final class ComponentsModule implements ModuleInterface
 		// codes of the checks this module reports (GET /landings/{id}/validate, trl_publish_blocked): listed in GET /registry/errors
 		foreach ([
 			'trl_components_action_attr_rejected' => 'An attribute produced for the actions of a node was rejected.',
+			'trl_components_action_target_shared' => 'Copied nodes use a show / hide / toggle action shared with the original: it still targets the original node, not its copy (bind the copy to its own action).',
 			'trl_components_broken_anchor' => 'Anchor link to an element that is not on the page.',
 			'trl_components_button_without_action' => 'Button does nothing: no href, opens, copy or actions.',
 			'trl_components_cycle' => 'Cycle in the component tree.',
@@ -86,6 +87,7 @@ final class ComponentsModule implements ModuleInterface
 			'trl_components_unknown_action' => 'A node refers to an action that is not defined in the section actions.',
 			'trl_components_unknown_event' => 'A node refers to an event that is not defined in the section events.',
 			'trl_components_unknown_param' => 'A component instance sets a parameter the component does not have.',
+			'trl_components_visibility_script' => 'The client visibility script (assets/js/visibility.js) has no address on this site: visibility conditions, show / hide / toggle and remembered states would not work.',
 		] as $code => $message) {
 			Errors::register($code, 422, $message, false, 'components');
 		}

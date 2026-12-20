@@ -26,6 +26,8 @@ use AsiaDevTeam\LandingBuilder\Core\JsonPointer;
  *    Fields of the instance node other than id/parent/order/type/children/library are merged over the root
  *    (JSON Merge Patch) — e.g. its own `style` or `attrs`. Children of the instance itself are ignored.
  * 5. Expanded nodes carry `$origin` {instance, resource, revision, node}.
+ * References to nodes from inside an instance (targets of show / hide / toggle actions) follow the same ids:
+ * resolveRef().
  */
 final class LibraryExpander
 {
@@ -48,6 +50,68 @@ final class LibraryExpander
 	{
 		$lib = $node['library'] ?? null;
 		return is_array($lib) && ($lib['mode'] ?? null) === 'linked' && isset($lib['ref']) && is_string($lib['ref']) && $lib['ref'] !== '';
+	}
+
+	/**
+	 * A node id named from the node $from of the expanded tree, by the same rule as the ids of an instance (step 4):
+	 * inside a linked instance (also a nested one, innermost component first) $ref is the id of a node of the
+	 * component — mapped to its id in the tree through every enclosing component (the root of a component is its
+	 * instance, any other node "<instance>__<id>"; a nested instance that is itself the root of the component around
+	 * it is mapped further the same way); otherwise $ref is a full id of the tree (a landing node or a node of another
+	 * instance "<instance>__<id>"). A node removed from the tree ($removed: id => …, a validity window or a hidden
+	 * value) still answers — so a node of the component hidden there is never taken for a landing node with the same
+	 * id. Null — no such node.
+	 *
+	 * @param array<string, mixed> $nodes computed nodes (with $origin)
+	 * @param array<string, mixed> $removed nodes removed from the tree (ResolveResult::removedNodes)
+	 */
+	public static function resolveRef(array $nodes, string $from, string $ref, array $removed = []): ?string
+	{
+		$chain = [];
+		for ($o = $nodes[$from]['$origin'] ?? null; is_array($o) && count($chain) < 32; $o = $o['nested'] ?? null) {
+			$chain[] = $o;
+		}
+		// per depth (outermost first): [instance id in the component around it (the tree for depth 0), root id inside the component]
+		$scopes = [];
+		foreach ($chain as $depth => $o) {
+			$local = $o['instance'] ?? null;
+			if (!is_string($local) || $local === '') {
+				break;
+			}
+			$instance = $depth === 0 ? $local : self::toTree($scopes, $depth - 1, $local);
+			$at = $nodes[$instance]['$origin'] ?? null;
+			for ($i = 0; $i < $depth && is_array($at); $i++) {
+				$at = $at['nested'] ?? null;
+			}
+			$root = is_array($at) ? ($at['node'] ?? null) : null;
+			if (!is_string($root) || !is_array($nodes[$instance] ?? null)) {
+				break;
+			}
+			$scopes[$depth] = [$local, $root];
+		}
+		$exists = static fn (string $id): bool => is_array($nodes[$id] ?? null) || array_key_exists($id, $removed);
+		for ($depth = count($scopes) - 1; $depth >= 0; $depth--) {
+			$id = self::toTree($scopes, $depth, $ref);
+			if ($exists($id)) {
+				return $id;
+			}
+		}
+		return $exists($ref) ? $ref : null;
+	}
+
+	/**
+	 * Id in the tree of the id $local of the component at depth $depth: map_0(map_1(…map_depth($local))),
+	 * map_j(x) = x is the root of component j ? its instance : "<instance>__x".
+	 *
+	 * @param array<int, array{0: string, 1: string}> $scopes
+	 */
+	private static function toTree(array $scopes, int $depth, string $local): string
+	{
+		for ($j = $depth; $j >= 0; $j--) {
+			[$instance, $root] = $scopes[$j];
+			$local = $local === $root ? $instance : $instance . self::SEP . $local;
+		}
+		return $local;
 	}
 
 	/**

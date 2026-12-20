@@ -176,7 +176,7 @@ final class ApiSchemas
 		]);
 		$s->add('component-registry', static fn (): array => [
 			'title' => 'Registry of component types (GET /registry/components)',
-			'description' => 'types (id, category base|composite, title, description, tags, default_tag, children rules, content / props / params schemas, roles, behavior, accessibility notes, example node), icons, embed_providers, link_protocols, behaviors; with ?project= also the library of the project (resources of type component).',
+			'description' => 'types (id, category base|composite, title, description, tags, default_tag, children rules, content / props / params schemas, roles, behavior, accessibility notes, example node), icons, embed_providers, link_protocols, behaviors, visibility (fields of node.visibility, the schema of a condition of "when"); with ?project= also the library of the project (resources of type component).',
 			'type' => 'object',
 			'properties' => [
 				'types' => [
@@ -198,6 +198,18 @@ final class ApiSchemas
 				'behaviors' => [
 					'type' => 'array',
 					'items' => ['type' => 'string'],
+				],
+				'visibility' => [
+					'type' => 'object',
+					'properties' => [
+						'hidden' => ['type' => 'string'],
+						'bp' => ['type' => 'string'],
+						'validity' => ['type' => 'string'],
+						'initial' => ['type' => 'string'],
+						'when' => ['type' => 'string'],
+						'actions' => ['type' => 'string'],
+						'condition_schema' => ['type' => 'object'],
+					],
 				],
 			],
 		]);

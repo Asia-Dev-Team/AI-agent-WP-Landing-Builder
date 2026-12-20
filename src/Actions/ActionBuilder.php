@@ -16,7 +16,8 @@ use AsiaDevTeam\LandingBuilder\Schema\FormatRegistry;
  * values, app deep link, consent) and issues.
  *
  * Result: { type, href: ?string, target: ?string, rel: list<string>, attrs: array, behaviors: list<string>,
- *   client: array, link: ?{landing_id}, issues: list<{level, code, message, field}> }.
+ *   client: array, link: ?{landing_id}, issues: list<{level, code, message, field}> } (+ vis_target: {node, el, persist}
+ *   for show / hide / toggle). Client steps: client.vis {op, node, el, persist?}, client.set {name, value, persist?}.
  */
 final class ActionBuilder
 {
@@ -68,6 +69,8 @@ final class ActionBuilder
 				'modal' => $this->modal($a, $bc, $r),
 				'copy' => $this->copy($a, $bc, $r),
 				'consent' => $this->consent($a, $r),
+				'show', 'hide', 'toggle' => $this->visibility($type, $a, $bc, $r),
+				'set_var' => $this->setVar($a, $r),
 			};
 		}
 		if ($r['href'] === null && $t['link'] && is_string($a['fallback'] ?? null) && $a['fallback'] !== '' && empty($r['client']['no_fallback'])) {
@@ -330,6 +333,67 @@ final class ActionBuilder
 		}
 		$r['attrs']['data-trl-consent'] = $grant !== [] ? 'grant:' . implode(',', $grant) : 'deny:' . implode(',', $deny);
 		$r['client']['consent'] = ['grant' => $grant, 'deny' => $deny];
+	}
+
+	/**
+	 * show / hide / toggle: the client step {op, node, el, persist?} for the target node (resolved from the place:
+	 * inside a linked library component — its instance), aria-controls + aria-expanded on the toggle button;
+	 * $r['vis_target'] — the node for the page (remembered states).
+	 */
+	private function visibility(string $type, array $a, BuildContext $bc, array &$r): void
+	{
+		$ref = (string) $a['target'];
+		$id = $bc->resolveNode($ref);
+		if ($id !== null && array_key_exists($id, $bc->removed)) {
+			$by = (string) $bc->removed[$id];
+			$r['issues'][] = self::issue('warning', 'trl_actions_target_hidden', "Node {$id} is removed from the page" . ($by !== $id ? " with node {$by}" : '') . ' (validity window or hidden value): the action does nothing.', 'target');
+			return;
+		}
+		if ($id === null) {
+			$r['issues'][] = self::issue('error', 'trl_actions_target_node', "\"target\": node \"{$ref}\" is not on this page (from inside a linked library component — the id of a node of the component; a node of another instance — its full id \"<instance>__<id>\").", 'target');
+			return;
+		}
+		if (!$bc->rendered($id)) {
+			$r['issues'][] = self::issue('warning', 'trl_actions_target_hidden', "Node {$id} is not rendered (visibility.hidden on it or an ancestor): the action does nothing.", 'target');
+			return;
+		}
+		$node = $bc->nodes[$id];
+		$el = $bc->elementId($node, true);
+		if ($el === null) {
+			$r['issues'][] = self::issue('error', 'trl_actions_target_node', "Node {$id} has no element id.", 'target');
+			return;
+		}
+		$persist = ($a['persist'] ?? false) === true;
+		$r['client']['vis'] = ['op' => $type, 'node' => $id, 'el' => $el] + ($persist ? ['persist' => true] : []);
+		$r['vis_target'] = ['node' => $id, 'el' => $el, 'persist' => $persist];
+		if ($type === 'toggle') {
+			$r['attrs']['aria-controls'] = $el;
+			$r['attrs']['aria-expanded'] = self::serverHidden($node) ? 'false' : 'true';
+		}
+	}
+
+	/** set_var: the client step {name, value, persist?}. */
+	private function setVar(array $a, array &$r): void
+	{
+		$v = is_array($a['var'] ?? null) ? $a['var'] : [];
+		$name = $v['name'] ?? null;
+		$value = $v['value'] ?? null;
+		if (!is_string($name) || preg_match('/' . ActionsSchemas::VAR_NAME . '/D', $name) !== 1 || !(is_string($value) || is_int($value) || is_float($value) || is_bool($value)) || (is_string($value) && mb_strlen($value) > ActionsSchemas::VAR_VALUE_MAX)) {
+			$r['issues'][] = self::issue('error', 'trl_actions_incomplete', 'set_var needs "var": {name (' . ActionsSchemas::VAR_NAME . '), value: string (≤ ' . ActionsSchemas::VAR_VALUE_MAX . ' characters), number or boolean}.', 'var');
+			return;
+		}
+		$r['client']['set'] = ['name' => $name, 'value' => $value] + (($a['persist'] ?? false) === true ? ['persist' => true] : []);
+	}
+
+	/** State of a node in the server HTML: visibility.initial, else its own hidden attribute. */
+	private static function serverHidden(array $node): bool
+	{
+		$initial = $node['visibility']['initial'] ?? null;
+		if ($initial === 'hidden' || $initial === 'visible') {
+			return $initial === 'hidden';
+		}
+		$h = $node['attrs']['hidden'] ?? null;
+		return $h === true || $h === 'hidden' || $h === 'until-found';
 	}
 
 	/** Base + ordered pairs; pairs with visit values also become the client template {base, q, h}. */

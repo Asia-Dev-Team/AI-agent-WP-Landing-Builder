@@ -62,6 +62,8 @@ the links of `GET /`.
   agent's own nodes, checks, a landings sitemap.
 - **Actions and analytics** — target actions (messengers, phone, email, maps, links), URL parameter rules, internal
   linking lists, analytics connections and managed events with several recipients, consent.
+- **Component visibility** — show / hide / toggle any component by its ID, client variables, chains of actions on
+  one click, initial visibility by the consent decision or a client variable, states remembered per project.
 - **Publishing** — publish and unpublish (single and batch), validity windows, a render cache, targeted cache purge.
 - **Versions** — every publication is a self-contained version; restore and rollback.
 - **Preview** — preview links to the working copy or a version, with expiry and revocation.

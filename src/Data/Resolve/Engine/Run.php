@@ -31,6 +31,9 @@ final class Run
 	/** @var array<string, array> nodes hidden: id => {reason, path} */
 	public array $hidden = [];
 
+	/** @var array<string, string> every node removed from the tree with its subtree: id => id of the hidden node it went with */
+	public array $removed = [];
+
 	/** Issues are dropped while > 0 (evaluating values nobody uses, for the report). */
 	public int $muted = 0;
 

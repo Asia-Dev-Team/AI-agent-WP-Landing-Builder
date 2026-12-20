@@ -9,7 +9,8 @@ use AsiaDevTeam\LandingBuilder\Core\Render\RenderContext;
 /**
  * State of the component tree render of one page (kept in the RenderContext bag, so two renders
  * never share it): ARIA wiring set by composite components on their inner nodes, element ids that
- * must be printed, client behaviors and base CSS parts the page uses, cycle guard.
+ * must be printed, client behaviors and base CSS parts the page uses, client visibility (nodes decided in the
+ * browser), cycle guard.
  */
 final class RenderState
 {
@@ -38,6 +39,12 @@ final class RenderState
 
 	/** @var array<string, string> printed element id => node id (duplicates are reported) */
 	public array $htmlIds = [];
+
+	/** @var array<string, array{el: string, when?: list<array>, remember?: bool}> nodes decided by the client visibility before the first paint */
+	public array $visibility = [];
+
+	/** the page uses the client visibility (conditions, show / hide / toggle / set_var actions) */
+	public bool $clientVisibility = false;
 
 	/** @var array<string, mixed> free per-render values of types (e.g. counters) */
 	public array $vars = [];

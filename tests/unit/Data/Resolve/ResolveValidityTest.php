@@ -71,6 +71,27 @@ final class ResolveValidityTest extends ResolveTestCase
 		self::assertSame([], self::codes($s, 'error'));
 	}
 
+	public function testRemovedNodesListWholeSubtrees(): void
+	{
+		$doc = self::doc([], [
+			'root' => ['id' => 'root', 'type' => 'section', 'children' => ['promo', 'hero']],
+			'promo' => ['id' => 'promo', 'type' => 'section', 'children' => ['promo_box'], 'visibility' => ['validity' => ['from' => '2026-12-25', 'tz' => 'Asia/Jakarta']]],
+			'promo_box' => ['id' => 'promo_box', 'type' => 'group', 'children' => ['promo_details']],
+			'promo_details' => ['id' => 'promo_details', 'type' => 'text', 'children' => []],
+			'hero' => ['id' => 'hero', 'type' => 'text', 'children' => []],
+		]);
+		$s = $this->resolve($doc);
+		$removed = ResolveResult::removedNodes($s);
+		ksort($removed);
+		self::assertSame(['promo' => 'promo', 'promo_box' => 'promo', 'promo_details' => 'promo'], $removed, 'a window that has not started: the node with its subtree');
+		self::assertSame(['promo'], array_keys(ResolveResult::hiddenNodes($s)), 'hidden_nodes keep the hidden node only');
+		self::assertArrayHasKey('hero', $s->doc['tree']['nodes']);
+
+		$s = $this->resolve($this->priceDoc(['to' => '2026-12-10', 'on_expire' => 'hide']));
+		self::assertSame(['price' => 'price'], ResolveResult::removedNodes($s), 'a node holding a hidden value');
+		self::assertSame([], ResolveResult::removedNodes($this->resolve($this->priceDoc(['from' => '2026-12-01']))));
+	}
+
 	public function testPendingUsesTheRuleAndBoundaryIsTheStart(): void
 	{
 		$s = $this->resolve($this->priceDoc(['from' => '2026-12-25', 'on_expire' => 'fallback', 'fallback' => 4500]));

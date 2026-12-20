@@ -196,6 +196,7 @@ final class ApiSchemas
 						'expiry' => ['type' => ['object', 'array']],
 						'validity' => ['type' => 'array'],
 						'hidden_nodes' => ['type' => ['object', 'array'], 'description' => 'Node id → {reason, path}; [] when none.'],
+						'removed_nodes' => ['type' => ['object', 'array'], 'description' => 'Every node removed from the tree with a hidden one (its subtree included): node id → id of the hidden node; [] when none.'],
 						'pins' => ['type' => ['object', 'array'], 'description' => 'Resource id → pinned revision; [] when none.'],
 						'resources' => ['type' => ['object', 'array'], 'description' => 'Resource id → {type, revision} used; [] when none.'],
 						'fixed' => ['type' => ['object', 'array']],

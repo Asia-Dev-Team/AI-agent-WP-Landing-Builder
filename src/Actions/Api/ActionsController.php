@@ -11,12 +11,12 @@ use AsiaDevTeam\LandingBuilder\Actions\Types\Messengers;
 use AsiaDevTeam\LandingBuilder\Actions\UrlParams;
 use AsiaDevTeam\LandingBuilder\Api\Controller;
 
-/** GET /registry/actions — action types, messengers, map providers, URL parameter rules, placeholders. */
+/** GET /registry/actions — action types, messengers, map providers, URL parameter rules, placeholders, chains and client storage. */
 final class ActionsController extends Controller
 {
 	public function register(): void
 	{
-		$this->route('/registry/actions', 'GET', [$this, 'registry'], ['response' => 'action-registry', 'summary' => 'Action types (required fields, link or not, default open mode), messengers, map providers, URL parameter rules (base, locked denied names), placeholders, link list sources.', 'tags' => ['describe']]);
+		$this->route('/registry/actions', 'GET', [$this, 'registry'], ['response' => 'action-registry', 'summary' => 'Action types (required fields, link or not, default open mode), messengers, map providers, URL parameter rules (base, locked denied names), placeholders, link list sources, chains of actions and client storage of show / hide / toggle / set_var.', 'tags' => ['describe']]);
 	}
 
 	public function registry(): array
@@ -39,6 +39,14 @@ final class ActionsController extends Controller
 			],
 			'place_of_use' => 'Every element with an action is a separate place "<node id>:<action id>" (data-trl-node + data-trl-actions) — events and diagnostics name it.',
 			'link_sources' => LinksType::SOURCES,
+			'chains' => 'One click runs the actions of node.actions in their order (consent + hide, show + set_var…). With show / hide / toggle / set_var in the list a navigation action (produces_link) may be only one and must be the last (trl_actions_chain).',
+			'client_steps' => ActionTypes::CLIENT_STEPS,
+			'client_storage' => [
+				'visibility' => 'trl_vis:<project_id> — {"<node id>": true|false}, states remembered by show / hide / toggle with persist; applied before the first paint to nodes with visibility.when and to the nodes persist actions of the page target (a remembered state wins over visibility.when)',
+				'variables' => 'trl_var:<project_id> — {"<name>": value}, variables of set_var with persist (without persist — until the page is left)',
+				'consent' => 'trl_consent — decisions of the consent mechanism, read as is by visibility.when (not changed)',
+				'unavailable' => 'localStorage blocked or damaged data: states and variables live only on the page',
+			],
 		];
 	}
 }

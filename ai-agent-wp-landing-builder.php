@@ -3,7 +3,7 @@
  * Plugin Name: AI-agent WP Landing Builder
  * Plugin URI: https://github.com/Asia-Dev-Team/AI-agent-WP-Landing-Builder
  * Description: Landing page builder fully managed by an AI agent through its REST API (ai-landing/v1): structure, design, SEO, analytics, publishing and versions. Requires the AI-agent WP Access plugin.
- * Version: 0.2.0
+ * Version: 0.3.0
  * Requires at least: 7.0
  * Requires PHP: 8.5
  * Author: Asia Dev Team
@@ -16,7 +16,7 @@ declare(strict_types=1);
 
 defined('ABSPATH') || exit;
 
-const TRL_VERSION = '0.2.0';
+const TRL_VERSION = '0.3.0';
 const TRL_API_VERSION = '1';
 const TRL_FORMAT_VERSION = 1;
 const TRL_DB_VERSION = 1;

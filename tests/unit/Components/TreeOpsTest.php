@@ -214,6 +214,38 @@ final class TreeOpsTest extends ComponentsTestCase
 		self::assertSame(['trl_components_missing_reference@/actions/act_x'], self::codes($r['warnings']));
 	}
 
+	/** show / hide / toggle actions of copied nodes that target a copied node: re-pointed when copied now, else a warning. */
+	public function testVisibilityTargetsOfCopiedNodes(): void
+	{
+		$src = $this->base();
+		$src['tree']['nodes']['btn']['actions'] = ['more', 'go_away', 'shared'];
+		$src['actions'] = [
+			'more' => ['type' => 'toggle', 'target' => 'h1'],
+			'go_away' => ['type' => 'hide', 'target' => 'about'],
+			'shared' => ['ref' => 'res_01aaaaaaaaaaaaaaaaaaaaaaaa'],
+		];
+		// same landing: the actions stay shared with the original
+		$r = $this->ops()->duplicate($src, 'hero');
+		self::assertSame('h1', $r['doc']['actions']['more']['target'], 'a shared action is not changed');
+		self::assertSame(['trl_components_action_target_shared@/actions/more/target'], self::codes($r['warnings']), 'the target outside the copy and the shared resource are fine');
+		self::assertStringContainsString('copied as "h1-2"', $r['warnings'][0]['message']);
+
+		// another landing, actions copied now (copy_refs): re-pointed to the copy (h1 is taken there → h1-2)
+		$target = $this->doc([['id' => 'h1', 'type' => 'heading', 'props' => ['level' => 1], 'content' => ['text' => 'X']], ['id' => 'about', 'type' => 'section']], ['h1', 'about']);
+		$target['actions'] = [];
+		$r = $this->ops()->copyInto($src, 'hero', $target, 'root', 0, true);
+		self::assertSame('h1-2', $r['doc']['tree']['nodes']['hero']['children'][0]);
+		self::assertSame(['type' => 'toggle', 'target' => 'h1-2'], $r['doc']['actions']['more'], 'the copied action follows the copied node');
+		self::assertSame('about', $r['doc']['actions']['go_away']['target'], 'targets outside the copied subtree are kept');
+		self::assertSame([], self::codes($r['warnings']));
+
+		// another landing that already has the action: it is not changed — a warning
+		$target['actions'] = ['more' => ['type' => 'toggle', 'target' => 'h1'], 'go_away' => ['type' => 'hide', 'target' => 'about'], 'shared' => ['ref' => 'res_01aaaaaaaaaaaaaaaaaaaaaaaa']];
+		$r = $this->ops()->copyInto($src, 'hero', $target, 'root', 0, true);
+		self::assertSame('h1', $r['doc']['actions']['more']['target']);
+		self::assertSame(['trl_components_action_target_shared@/actions/more/target'], self::codes($r['warnings']));
+	}
+
 	public function testLibraryPayloadCopyAndLinked(): void
 	{
 		$doc = $this->base();

@@ -28,6 +28,9 @@ final class TreeOps
 {
 	public const NODE_FIELDS = ['id', 'type', 'name', 'parent', 'order', 'role', 'tag', 'content', 'props', 'settings', 'tokens', 'variables', 'style', 'visibility', 'attrs', 'classes', 'anchor', 'actions', 'events', 'children', 'library'];
 
+	/** Action types (actions module) whose "target" is a node id of the landing. */
+	private const NODE_TARGET_ACTIONS = ['show', 'hide', 'toggle'];
+
 	private const ID_REF_ATTRS = ['aria-controls', 'aria-labelledby', 'aria-describedby', 'aria-owns', 'aria-activedescendant', 'aria-details', 'aria-errormessage', 'aria-flowto', 'popovertarget'];
 
 	public const MAX_BUILD_DEPTH = 48;
@@ -565,7 +568,9 @@ final class TreeOps
 		[$newRoot, $new, $map] = $this->cloneSubtree($nodes, $id, $nodes, $parent);
 		$nodes += $new;
 		$doc['tree']['nodes'] = self::insertChild($nodes, $parent, $newRoot, $index);
-		return self::result($doc, $newRoot, ['created' => array_keys($new), 'id_map' => $map]);
+		// the actions stay shared with the original: one that targets a copied node keeps acting on the original
+		[$doc, $warnings] = self::retarget($doc, $new, $map, []);
+		return self::result($doc, $newRoot, ['created' => array_keys($new), 'id_map' => $map, 'warnings' => $warnings]);
 	}
 
 	/** Delete a node with its subtree. */
@@ -674,6 +679,7 @@ final class TreeOps
 		$tnodes += $new;
 		$target['tree']['nodes'] = self::insertChild($tnodes, $parent, $newRoot, $index);
 		$warnings = [];
+		$fresh = [];
 		foreach (['actions', 'events'] as $section) {
 			$refs = [];
 			foreach ($new as $n) {
@@ -687,12 +693,52 @@ final class TreeOps
 				}
 				if ($copyRefs && is_array($src[$section] ?? null) && array_key_exists($r, $src[$section]) && is_array($target[$section] ?? null)) {
 					$target[$section][$r] = $src[$section][$r];
+					if ($section === 'actions') {
+						$fresh[$r] = true;
+					}
 					continue;
 				}
 				$warnings[] = Errors::item('trl_components_missing_reference', ucfirst(rtrim($section, 's')) . " \"{$r}\" used by the copied nodes is not defined in the target landing" . ($copyRefs ? ' (not found in the source either)' : ' (send copy_refs: true to copy it)') . '.', '/' . $section . '/' . Kit::esc($r), $r, 'missing_' . rtrim($section, 's'));
 			}
 		}
-		return self::result($target, $newRoot, ['created' => array_keys($new), 'id_map' => $map, 'warnings' => $warnings]);
+		[$target, $more] = self::retarget($target, $new, $map, $fresh);
+		return self::result($target, $newRoot, ['created' => array_keys($new), 'id_map' => $map, 'warnings' => [...$warnings, ...$more]]);
+	}
+
+	/**
+	 * show / hide / toggle actions bound to copied nodes whose target was copied too under another id ($map): an
+	 * action copied into $doc by this operation ($fresh) is re-pointed to the copy; one shared with other nodes
+	 * keeps its target — a warning (the copy would act on the original node). Shared actions ({"ref"}) without an
+	 * own "target" are left as they are.
+	 *
+	 * @param array<string, array> $new copied nodes
+	 * @param array<string, string> $map old id => new id
+	 * @param array<string, true> $fresh ids of actions copied into $doc now
+	 * @return array{0: array, 1: list<array>}
+	 */
+	private static function retarget(array $doc, array $new, array $map, array $fresh): array
+	{
+		$warnings = [];
+		$seen = [];
+		foreach ($new as $n) {
+			foreach (Kit::idList($n['actions'] ?? []) as $aid) {
+				if (isset($seen[$aid])) {
+					continue;
+				}
+				$seen[$aid] = true;
+				$a = $doc['actions'][$aid] ?? null;
+				$old = is_array($a) ? ($a['target'] ?? null) : null;
+				if (!is_string($old) || !in_array($a['type'] ?? null, self::NODE_TARGET_ACTIONS, true) || !isset($map[$old]) || $map[$old] === $old) {
+					continue;
+				}
+				if (isset($fresh[$aid])) {
+					$doc['actions'][$aid]['target'] = $map[$old];
+					continue;
+				}
+				$warnings[] = Errors::item('trl_components_action_target_shared', "Action \"{$aid}\" of the copied nodes targets node \"{$old}\", copied as \"{$map[$old]}\": the action is shared with the original and still acts on \"{$old}\" (bind the copy to its own action).", '/actions/' . Kit::esc($aid) . '/target', $aid, 'target_not_copied');
+			}
+		}
+		return [$doc, $warnings];
 	}
 
 	// ---------------------------------------------------------------- library
@@ -769,7 +815,8 @@ final class TreeOps
 		$nodes += $new;
 		$doc['tree']['nodes'] = self::insertChild($nodes, $parent, $newRoot, $index);
 		$warnings = array_map(static fn (string $u): array => Errors::item('trl_components_unknown_param', "The component has no parameter \"{$u}\".", $path . '/params/' . Kit::esc($u), null, 'unknown_param'), $v['unknown']);
-		return self::result($doc, $newRoot, ['created' => array_keys($new), 'id_map' => $map, 'warnings' => $warnings]);
+		[$doc, $more] = self::retarget($doc, $new, $map, []);
+		return self::result($doc, $newRoot, ['created' => array_keys($new), 'id_map' => $map, 'warnings' => [...$warnings, ...$more]]);
 	}
 
 	/**

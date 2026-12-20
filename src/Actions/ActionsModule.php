@@ -39,7 +39,8 @@ use AsiaDevTeam\LandingBuilder\Schema\SchemaRegistry;
  * document sections actions and links; resource types action, url_params, collection, link_rule; the
  * inheritable setting actions.url_params; attributes of nodes' elements for their actions
  * (Hooks::COMPONENT_ACTION_ATTRS); the component type "links"; the link graph trl_links (publish hook);
- * fixed lists in versions (Hooks::SNAPSHOT_FIXED); /registry/actions, /links/*, /landings/{id}/links, /published.
+ * fixed lists in versions (Hooks::SNAPSHOT_FIXED); /registry/actions, /links/*, /landings/{id}/links, /published;
+ * visibility of nodes and client variables (show, hide, toggle, set_var; chains of actions on one click).
  * Analytics, events and the client script config — module Integrations.
  */
 final class ActionsModule implements ModuleInterface
@@ -62,6 +63,7 @@ final class ActionsModule implements ModuleInterface
 			'trl_actions_bad_modal' => '"modal" must be the id of a node of type modal on this page.',
 			'trl_actions_bad_recipient' => 'The recipient of a messenger or phone action must be an international phone number or a username.',
 			'trl_actions_bad_url' => 'fallback must be an absolute http(s) URL, tel:, mailto: or a site path.',
+			'trl_actions_chain' => 'A node with show / hide / toggle / set_var actions has more than one navigation action, or the navigation action is not the last in node.actions.',
 			'trl_actions_duplicate_handler' => 'Two actions of a node both give a link; only the first one is used.',
 			'trl_actions_foreign_landing' => 'The target landing belongs to another project (use type external).',
 			'trl_actions_incomplete' => 'An action misses a required field of its type (GET /registry/actions).',
@@ -71,7 +73,9 @@ final class ActionsModule implements ModuleInterface
 			'trl_actions_message_unsupported' => 'The messenger has no prefilled message by link; the message is left out.',
 			'trl_actions_missing_resource' => 'The shared action does not exist, is not an action or belongs to another project.',
 			'trl_actions_no_fallback' => 'The messenger has no web link: without "fallback" visitors without the app get no link.',
+			'trl_actions_target_hidden' => 'The target node of a show / hide / toggle action is not rendered (visibility.hidden, validity window): the action does nothing.',
 			'trl_actions_target_missing' => 'The target landing does not exist.',
+			'trl_actions_target_node' => 'The target node of a show / hide / toggle action is not on the page (inside a linked library component: the id of a node of the component, or the full id "<instance>__<id>").',
 			'trl_actions_target_unpublished' => 'The target landing of an action is not published.',
 			'trl_actions_unknown_event' => 'An action names an event that is not defined in the section events.',
 			'trl_actions_unknown_messenger' => 'Unknown messenger (GET /registry/actions).',
@@ -106,7 +110,7 @@ final class ActionsModule implements ModuleInterface
 		$c->set(UrlParams::class, static fn (Container $c): UrlParams => new UrlParams($c->get(Defaults::class)));
 		$c->set(SharedResources::class, static fn (Container $c): SharedResources => new SharedResources($opt($c, ResourceStoreInterface::class)));
 		$c->set(LandingInfo::class, static fn (Container $c): LandingInfo => new LandingInfo($opt($c, LandingStoreInterface::class), $opt($c, RouteServiceInterface::class)));
-		$c->set(PageActions::class, static fn (Container $c): PageActions => new PageActions($c->get(ActionBuilder::class), $c->get(UrlParams::class), $c->get(SharedResources::class), $c->get(LandingInfo::class), $c->get(Defaults::class)));
+		$c->set(PageActions::class, static fn (Container $c): PageActions => new PageActions($c->get(ActionBuilder::class), $c->get(UrlParams::class), $c->get(SharedResources::class), $c->get(LandingInfo::class), $c->get(Defaults::class), $c->get(ActionTypes::class)));
 		$c->set(LinkSources::class, static fn (Container $c): LinkSources => new LinkSources($opt($c, LandingStoreInterface::class), $opt($c, VersionReaderInterface::class), $c->get(SharedResources::class), $c->get(LandingInfo::class)));
 		$c->set(LinkStore::class, static fn (Container $c): LinkStore => new LinkStore($c->has(Schema::class) ? $c->get(Schema::class) : null));
 		$c->set(ActionsSnapshot::class, static fn (Container $c): ActionsSnapshot => new ActionsSnapshot($c->get(LinkSources::class), $c->get(SharedResources::class), $c->get(UrlParams::class), $c->get(LandingInfo::class), $opt($c, ResolverInterface::class)));

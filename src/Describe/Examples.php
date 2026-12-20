@@ -21,8 +21,9 @@ use AsiaDevTeam\LandingBuilder\Schema\SchemaRegistry;
  * Examples: project; full landing in one request; JSON Patch / Merge Patch of a landing; component operations
  * and a library component; batches (project and landing, two counters of one analytics provider); resources
  * (variables, shared action, design set); events with several recipients; own JSON-LD graph; font and media
- * uploads; template; redirect; language group; publish, unpublish, preview link; defaults override. Component
- * types carry their own example nodes in GET /registry/components (not repeated here).
+ * uploads; template; redirect; language group; publish, unpublish, preview link; defaults override; visibility of
+ * components (consent banner with chains, a "show and remember" button). Component types carry their own
+ * example nodes in GET /registry/components (not repeated here).
  *
  * IDs in examples are syntactically valid placeholders: replace them with real IDs.
  */
@@ -352,6 +353,47 @@ final class Examples
 						['connection' => self::COUNTER2_ID, 'event_name' => 'wa_click_ads', 'params_map' => ['campaign' => false]],
 					],
 				]]],
+			],
+			[
+				'id' => 'landing-consent-banner',
+				'entity' => 'landing',
+				'title' => 'Consent banner: allow / refuse, then hide',
+				'description' => 'PATCH /landings/{id} (JSON Merge Patch, If-Match) over the full landing example: the banner is ordinary nodes (any design and text). In the HTML it is hidden (visibility.initial: hidden — also without JavaScript); before the first paint it is shown while the visitor has no decision (visibility.when: consent not_saved, category all). Each button runs its actions in order (chain): consent, then hide. The decision itself is kept by the consent mechanism (trl_consent): after a reload and on other landings the banner stays hidden. Check: GET /landings/{id}/validate, GET /landings/{id}/html (hidden, <script id="trl-visibility"> in <head>).',
+				'route' => 'PATCH /landings/{id}',
+				'schema' => 'landing-patch',
+				'value' => ['actions' => [
+					'consent_ok' => ['type' => 'consent', 'name' => 'Cookies: allow', 'consent' => ['grant' => ['all']]],
+					'consent_no' => ['type' => 'consent', 'name' => 'Cookies: refuse', 'consent' => ['deny' => ['all']]],
+					'consent_hide' => ['type' => 'hide', 'target' => 'consent_banner'],
+				], 'tree' => ['nodes' => [
+					'main' => ['children' => ['hero', 'consent_banner']],
+					'consent_banner' => [
+						'id' => 'consent_banner', 'type' => 'section', 'tag' => 'aside', 'parent' => 'main', 'children' => ['consent_text', 'consent_allow', 'consent_refuse'],
+						'attrs' => ['aria-label' => 'Cookies'],
+						'visibility' => ['initial' => 'hidden', 'when' => [['consent' => 'not_saved', 'category' => 'all']]],
+					],
+					'consent_text' => ['id' => 'consent_text', 'type' => 'text', 'tag' => 'p', 'parent' => 'consent_banner', 'content' => ['text' => 'We use cookies for analytics.']],
+					'consent_allow' => ['id' => 'consent_allow', 'type' => 'button', 'parent' => 'consent_banner', 'content' => ['text' => 'Allow'], 'actions' => ['consent_ok', 'consent_hide']],
+					'consent_refuse' => ['id' => 'consent_refuse', 'type' => 'button', 'parent' => 'consent_banner', 'content' => ['text' => 'Refuse'], 'actions' => ['consent_no', 'consent_hide']],
+				]]],
+				'payload_checks' => [['actions-section', '/actions'], ['node', '/tree/nodes/consent_banner'], ['node', '/tree/nodes/consent_text'], ['node', '/tree/nodes/consent_allow'], ['node', '/tree/nodes/consent_refuse']],
+			],
+			[
+				'id' => 'landing-show-remember',
+				'entity' => 'landing',
+				'title' => 'Button "show a block" remembered between visits',
+				'description' => 'PATCH /landings/{id} (JSON Merge Patch, If-Match) over the full landing example: the prices block is hidden in the HTML (visibility.initial); the button shows it and remembers that (show with persist → localStorage trl_vis:<project_id>) and sets the client variable prices_seen (set_var with persist → trl_var:<project_id>). On the next visit — and on other landings of the project with the same nodes and actions — the block is shown before the first paint and the button is hidden (visibility.when: prices_seen absent).',
+				'route' => 'PATCH /landings/{id}',
+				'schema' => 'landing-patch',
+				'value' => ['actions' => [
+					'prices_show' => ['type' => 'show', 'target' => 'prices', 'persist' => true],
+					'prices_seen' => ['type' => 'set_var', 'var' => ['name' => 'prices_seen', 'value' => true], 'persist' => true],
+				], 'tree' => ['nodes' => [
+					'hero' => ['children' => ['title', 'lead', 'cta', 'prices_btn', 'prices']],
+					'prices_btn' => ['id' => 'prices_btn', 'type' => 'button', 'parent' => 'hero', 'content' => ['text' => 'Show prices'], 'actions' => ['prices_show', 'prices_seen'], 'visibility' => ['when' => [['var' => 'prices_seen', 'op' => 'absent']]]],
+					'prices' => ['id' => 'prices', 'type' => 'text', 'tag' => 'p', 'parent' => 'hero', 'content' => ['text' => 'City bike — 12 USD a day, e-bike — 25 USD a day.'], 'visibility' => ['initial' => 'hidden']],
+				]]],
+				'payload_checks' => [['actions-section', '/actions'], ['node', '/tree/nodes/prices_btn'], ['node', '/tree/nodes/prices']],
 			],
 			[
 				'id' => 'landing-jsonld-graph',

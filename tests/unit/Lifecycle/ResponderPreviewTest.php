@@ -105,7 +105,7 @@ final class ResponderPreviewTest extends LifecycleTestCase
 	{
 		$main = (string) file_get_contents(TRL_TESTS_PLUGIN_DIR . '/ai-agent-wp-landing-builder.php');
 		self::assertSame(1, preg_match("/const TRL_VERSION = '([^']+)';/", $main, $m));
-		self::assertTrue(version_compare($m[1], '0.2.0', '>='), 'the render cache variant depends on TRL_VERSION');
+		self::assertTrue(version_compare($m[1], '0.3.0', '>='), 'the render cache variant depends on TRL_VERSION');
 		self::assertStringContainsString(' * Version: ' . $m[1] . "\n", $main, 'plugin header and constant agree');
 	}
 

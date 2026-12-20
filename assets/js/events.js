@@ -6,6 +6,9 @@
  * fills URL templates, loads analytics adapters (their URLs come in the config) by their triggers and consent and
  * initializes them strictly in the configured order, sends events once per rule. Test mode — every render but the
  * public page (test: true) or ?trl_debug=1: providers are not loaded, nothing is sent, every call is logged.
+ * Chains: a click runs the places of an element in the order of its actions; in a chain (place.chain — the node
+ * has show / hide / toggle / set_var actions; place.vis — show / hide / toggle, place.set — client variable, executed
+ * by TRL.visibility, assets/js/visibility.js) the consent of every place runs in that order too.
  * Diagnostics: window.TRL.debug {test, visit, log, sent, errors, connections}.
  * API: TRL.events.track(eventId, params), TRL.consent(category, granted).
  */
@@ -320,6 +323,16 @@
 			log('queue', { event: ev.id, connection: conn.id, state: s });
 		});
 	}
+	/** One step of a chain: consent of the place, then its client step (visibility of a node, client variable). */
+	function step(p, el) {
+		if (p.consent) {
+			(p.consent.grant || []).forEach(function (cat) { TRL.consent(cat, true); });
+			(p.consent.deny || []).forEach(function (cat) { TRL.consent(cat, false); });
+		}
+		if ((p.vis || p.set) && !TRL.visibility) { log('error', { where: 'step', place: p.node + ':' + p.action, message: 'visibility runtime not loaded' }); return; }
+		if (p.vis) { TRL.visibility.run(p.vis, el); log('visibility', { place: p.node + ':' + p.action, op: p.vis.op, node: p.vis.node }); }
+		if (p.set) { TRL.visibility.set(p.set.name, p.set.value, !!p.set.persist); log('variable', { place: p.node + ':' + p.action, name: p.set.name }); }
+	}
 	function closest(el, sel) {
 		if (el && el.nodeType === 3) { el = el.parentElement; }
 		return sel && el && el.closest ? el.closest(sel) : null;
@@ -348,9 +361,13 @@
 		d.addEventListener('click', function (e) {
 			var actionEl = closest(e.target, '[data-trl-actions]');
 			var plain = e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+			var chain = false;
 			if (actionEl) {
-				placesOf(actionEl).forEach(function (p) {
+				var ps = placesOf(actionEl);
+				chain = ps.some(function (p) { return p.chain || p.vis || p.set; });
+				ps.forEach(function (p) {
 					(p.events || []).forEach(function (id) { fire(evById[id], ctxOf(actionEl, p, evById[id]), e); });
+					if (chain) { step(p, actionEl); }
 					if (p.app && p.app.base && plain) {
 						var app = fromTemplate({ base: p.app.base, q: p.app.q || [] }, ctxOf(actionEl, p));
 						if (!safe(app)) { return; }
@@ -370,7 +387,7 @@
 				if (el) { fire(ev, ctxOf(el, actionEl === el ? placesOf(el)[0] : null, ev), e); }
 			});
 			var cons = closest(e.target, '[data-trl-consent]');
-			if (cons) {
+			if (cons && !(chain && cons === actionEl)) {
 				var m = /^(grant|deny):(.+)$/.exec(String(cons.getAttribute('data-trl-consent')));
 				if (m) { m[2].split(',').forEach(function (cat) { if (cat.trim()) { TRL.consent(cat.trim(), m[1] === 'grant'); } }); }
 			}
@@ -427,7 +444,7 @@
 			fire(ev, c, null);
 		},
 		visit: visit,
-		version: 1
+		version: 2
 	};
 
 	function init() {

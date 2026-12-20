@@ -6,7 +6,7 @@ namespace AsiaDevTeam\LandingBuilder\Actions\Types;
 
 /**
  * Registry of action types: internal, external, anchor, messenger, phone, email, map, modal, copy,
- * consent — and types added by code through the filter FILTER: (array $types): array — id => {
+ * consent, show, hide, toggle, set_var — and types added by code through the filter FILTER: (array $types): array — id => {
  *   title, description, required_any: list<list<string>> (alternative sets of required fields), link: bool (produces a URL),
  *   build: callable(array $action, \AsiaDevTeam\LandingBuilder\Actions\BuildContext $ctx): array{href?: ?string,
  *          attrs?: array, issues?: list<array>} }.
@@ -88,7 +88,38 @@ final class ActionTypes
 			'link' => false,
 			'open' => 'same',
 		],
+		'show' => [
+			'title' => 'Show a component',
+			'description' => '"target" — id of a node of this page (inside a linked library component: the id of a node of the component — resolved to its instance; a node of another instance — its full id "<instance>__<id>"): its hidden attribute is removed. "persist": true — remembered between visits (localStorage, per project; applied before the first paint to the node with the same id on any landing of the project that has visibility.when or a persist action on it). Use on a button.',
+			'required_any' => [['target']],
+			'link' => false,
+			'open' => 'same',
+		],
+		'hide' => [
+			'title' => 'Hide a component',
+			'description' => '"target" — id of a node of this page (resolved like show): it gets the hidden attribute. "persist": true — remembered between visits. Use on a button.',
+			'required_any' => [['target']],
+			'link' => false,
+			'open' => 'same',
+		],
+		'toggle' => [
+			'title' => 'Toggle a component',
+			'description' => '"target" — id of a node of this page (resolved like show): shown if hidden, hidden if shown. The button gets aria-controls and aria-expanded (kept in sync). "persist": true — remembered between visits.',
+			'required_any' => [['target']],
+			'link' => false,
+			'open' => 'same',
+		],
+		'set_var' => [
+			'title' => 'Set a client variable',
+			'description' => '"var": {name, value: string | number | boolean} — a variable of the visitor\'s browser read by visibility.when conditions of nodes (not the variables section of the document). "persist": true — kept in localStorage (per project) for the next pages and visits; otherwise until the page is left.',
+			'required_any' => [['var']],
+			'link' => false,
+			'open' => 'same',
+		],
 	];
+
+	/** Types run by the client one after another on a click (chains): visibility of nodes and client variables. */
+	public const CLIENT_STEPS = ['show', 'hide', 'toggle', 'set_var'];
 
 	/** @var array<string, array>|null */
 	private ?array $all = null;

@@ -23,6 +23,9 @@ final class TreeSchema
 	public const ITEM_ID = '^[A-Za-z][A-Za-z0-9_-]{0,63}$';
 	public const RESOURCE_ID = '^res_[0-7][0-9a-hjkmnp-tv-z]{25}$';
 	public const CLASS_PATTERN = '^(?![Tt][Rr][Ll]-)-?[_a-zA-Z][_a-zA-Z0-9-]{0,99}$';
+	/** Client variables (visibility.when, action set_var): name and longest string value. */
+	public const VAR_NAME = '^[A-Za-z][A-Za-z0-9_-]{0,63}$';
+	public const VAR_VALUE_MAX = 500;
 
 	public function __construct(private readonly ComponentRegistry $registry, private readonly Kit $kit, private readonly int $maxNodes = 5000)
 	{
@@ -91,6 +94,14 @@ final class TreeSchema
 							'additionalProperties' => ['type' => 'boolean'],
 						],
 						'validity' => $this->kit->ref('validity', $obj('Validity window of the node (data module): {from, to, tz, on_expire: keep|hide|fallback}.')),
+						'initial' => ['enum' => ['visible', 'hidden'], 'description' => 'State in the server HTML, also without JavaScript: hidden — the element gets the hidden attribute (it stays in the HTML; show / toggle actions and "when" can show it). Default visible (an own attrs.hidden is kept).'],
+						'when' => [
+							'type' => 'array',
+							'minItems' => 1,
+							'maxItems' => 10,
+							'items' => self::condition(),
+							'description' => 'Initial visibility decided in the browser before the first paint (the cached HTML is the same for everyone): every condition holds — shown, otherwise hidden (hidden attribute). A state remembered for the node id by a show / hide / toggle action with "persist" (on any landing of the project) wins over the conditions. Inside a linked library component the node is its instance node ("<instance>__<id>").',
+						],
 					],
 				],
 				'attrs' => AttrPolicy::schema(),
@@ -103,6 +114,29 @@ final class TreeSchema
 			],
 			'allOf' => $allOf,
 			'$defs' => $defs,
+		];
+	}
+
+	/** One condition of visibility.when: the consent decision or a client variable (no selectors, no code). */
+	public static function condition(): array
+	{
+		return [
+			'type' => 'object',
+			'additionalProperties' => false,
+			'description' => '{"consent": granted|denied|pending|saved|not_saved, "category"?} — the decision of the consent mechanism (localStorage trl_consent, read as is; pending = not_saved: no decision for the category) | {"var": "<name>", "op": eq|ne|exists|absent, "value"?} — a client variable set by an action of type set_var (values compared as strings).',
+			'oneOf' => [
+				['required' => ['consent'], 'not' => ['anyOf' => [['required' => ['var']], ['required' => ['op']], ['required' => ['value']]]]],
+				['required' => ['var', 'op'], 'not' => ['anyOf' => [['required' => ['consent']], ['required' => ['category']]]]],
+			],
+			'if' => ['required' => ['op'], 'properties' => ['op' => ['enum' => ['eq', 'ne']]]],
+			'then' => ['required' => ['value']],
+			'properties' => [
+				'consent' => ['enum' => ['granted', 'denied', 'pending', 'saved', 'not_saved'], 'description' => 'granted / denied / pending — state of the category; saved — the visitor decided (granted or denied), not_saved — no decision yet.'],
+				'category' => ['type' => 'string', 'pattern' => '^[a-z][a-z0-9_]{0,31}$', 'description' => 'Consent category as in the consent mechanism (analytics, marketing or your own); default analytics; "all" — the decision given for every category at once.'],
+				'var' => ['type' => 'string', 'pattern' => self::VAR_NAME, 'description' => 'Name of a client variable (action set_var).'],
+				'op' => ['enum' => ['eq', 'ne', 'exists', 'absent'], 'description' => 'eq / ne — equal / not equal to "value" (a missing variable is not equal); exists / absent — set or not.'],
+				'value' => ['type' => ['string', 'number', 'boolean'], 'maxLength' => self::VAR_VALUE_MAX, 'description' => 'Value for eq / ne.'],
+			],
 		];
 	}
 

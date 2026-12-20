@@ -19,6 +19,16 @@ final class ActionsSchemas
 	public const NODE_ID = '^[a-z][a-z0-9_-]{0,63}$';
 	public const RES_ID = '^res_[0-7][0-9a-hjkmnp-tv-z]{25}$';
 	public const LND_ID = '^lnd_[0-7][0-9a-hjkmnp-tv-z]{25}$';
+	/**
+	 * Target of show / hide / toggle: a node id or a full id of an expanded library instance "<instance>__<id>"
+	 * (nested ones too) — node ids may hold "__" themselves, so only the characters and the length are fixed
+	 * (TARGET_MAX — also the longest node key remembered by assets/js/visibility.js).
+	 */
+	public const TARGET = '^[a-z][a-z0-9_-]*$';
+	public const TARGET_MAX = 200;
+	/** Client variables (action set_var; the same rule as visibility.when of nodes). */
+	public const VAR_NAME = '^[A-Za-z][A-Za-z0-9_-]{0,63}$';
+	public const VAR_VALUE_MAX = 500;
 	private const P = SchemaRegistry::ID_PREFIX;
 	private const LINK = ['type' => 'string', 'format' => 'safe-url', 'maxLength' => 2048];
 	private const NAMES = ['type' => 'array', 'maxItems' => 200, 'uniqueItems' => true, 'items' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 100, 'pattern' => '^(?!\\*+$)[A-Za-z0-9_.*\-\[\]]+$']];
@@ -29,7 +39,7 @@ final class ActionsSchemas
 		$s->add('action-entry', static fn (): array => self::action(true));
 		$s->add('actions-section', static fn (): array => [
 			'type' => 'object',
-			'description' => 'Actions of the landing: id => action. Nodes bind them by id (node.actions); one action may be used by many nodes — every place is identified as "<node id>:<action id>". {"ref": "res_…"} takes a shared action resource (other fields override it).',
+			'description' => 'Actions of the landing: id => action. Nodes bind them by id (node.actions); one action may be used by many nodes — every place is identified as "<node id>:<action id>". A click runs the actions of the node in their order (chains: consent + hide, show + set_var…); in a list with show / hide / toggle / set_var a navigation action (one that gives a link) may be only one and the last. {"ref": "res_…"} takes a shared action resource (other fields override it).',
 			'propertyNames' => ['pattern' => self::ITEM_ID],
 			'maxProperties' => 500,
 			'additionalProperties' => ['$ref' => self::P . 'action-entry'],
@@ -76,6 +86,15 @@ final class ActionsSchemas
 			],
 			'modal' => ['type' => 'string', 'pattern' => self::NODE_ID, 'description' => 'modal: id of a node of type modal on this page.'],
 			'value' => $str(2000, 'copy: value copied to the clipboard.'),
+			'target' => ['type' => 'string', 'pattern' => self::TARGET, 'maxLength' => self::TARGET_MAX, 'description' => 'show / hide / toggle: id of the node of this page whose visibility changes (hidden attribute). From a node inside a linked library component: the id of a node of the component (its instance node is used: the root — the instance itself, others "<instance>__<id>"), a node of another instance — its full id "<instance>__<id>" (up to ' . self::TARGET_MAX . ' characters). No selectors.'],
+			'persist' => ['type' => 'boolean', 'description' => 'show / hide / toggle: remember the state between visits; set_var: keep the variable. localStorage of the visitor, keys per project (trl_vis:<project_id>, trl_var:<project_id>); storage unavailable — for the page only.'],
+			'var' => [
+				'type' => 'object', 'additionalProperties' => false, 'required' => ['name', 'value'], 'description' => 'set_var: client variable of the visitor (read by visibility.when of nodes).',
+				'properties' => [
+					'name' => ['type' => 'string', 'pattern' => self::VAR_NAME],
+					'value' => ['type' => ['string', 'number', 'boolean'], 'maxLength' => self::VAR_VALUE_MAX],
+				],
+			],
 			'consent' => [
 				'type' => 'object', 'additionalProperties' => false, 'minProperties' => 1, 'maxProperties' => 1, 'description' => 'consent: categories the visitor grants or withdraws ("all" — every category); grant or deny, not both.',
 				'properties' => [
@@ -119,7 +138,7 @@ final class ActionsSchemas
 		} else {
 			$schema['required'] = ['type'];
 			$schema['title'] = 'Action';
-			$schema['description'] = 'Target action: type, destination, parameters, UTM, prefilled message, open mode, link attributes, fallback, events. Server HTML is a plain <a href> (or a button) that works without scripts and analytics.';
+			$schema['description'] = 'Target action: type, destination, parameters, UTM, prefilled message, open mode, link attributes, fallback, events; visibility of a node (show / hide / toggle: target, persist) and client variables (set_var: var, persist). Server HTML is a plain <a href> (or a button) that works without scripts and analytics.';
 		}
 		return $schema;
 	}

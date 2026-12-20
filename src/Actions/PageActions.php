@@ -7,18 +7,29 @@ namespace AsiaDevTeam\LandingBuilder\Actions;
 use AsiaDevTeam\LandingBuilder\Actions\Links\LinkGraph;
 use AsiaDevTeam\LandingBuilder\Actions\Support\LandingInfo;
 use AsiaDevTeam\LandingBuilder\Actions\Support\SharedResources;
+use AsiaDevTeam\LandingBuilder\Actions\Types\ActionTypes;
 use AsiaDevTeam\LandingBuilder\Core\Defaults;
 use AsiaDevTeam\LandingBuilder\Core\JsonPointer;
 use AsiaDevTeam\LandingBuilder\Core\Render\Issues;
 use AsiaDevTeam\LandingBuilder\Core\Render\RenderContext;
+use AsiaDevTeam\LandingBuilder\Data\Resolve\Engine\LibraryExpander;
 use AsiaDevTeam\LandingBuilder\Data\Resolve\ResolveResult;
 
 /**
  * Actions of the page being rendered: the filter Hooks::COMPONENT_ACTION_ATTRS — attributes of a node's
  * element for its actions (href of the first action that gives a link, target, rel, data-trl-* for the client
  * core) — and the client part of every place of use "<node>:<action>" in modules.events of the page config
- * (events of the action, URL parameter rules, URL templates with visit values, app links, consent).
+ * (events of the action, URL parameter rules, URL templates with visit values, app links, consent, client steps).
  * Issues of building go to the render issues (path /actions/<id>/<field>, entity — the node).
+ *
+ * Visibility (show / hide / toggle, set_var): the client runs the actions of a node in their order on a click
+ * (events.js → TRL.visibility); the node that a show / hide / toggle action of any node targets gets its element id
+ * printed (the filter is asked for every node of a page with actions, so the order of rendering does not matter),
+ * targets of persist actions are registered with the components toolkit for the head script (remembered states
+ * applied before the first paint). Targets named from inside a linked library component are resolved to its
+ * instance (LibraryExpander::resolveRef). Chains with client steps: a navigation action — only one and the last
+ * (trl_actions_chain); every place of such a node carries "chain": true in the client config (the same decision as
+ * here: by the types of node.actions).
  */
 final class PageActions
 {
@@ -33,6 +44,7 @@ final class PageActions
 		private readonly SharedResources $resources,
 		private readonly LandingInfo $landings,
 		private readonly ?Defaults $defaults,
+		private readonly ?ActionTypes $types = null,
 	) {
 	}
 
@@ -45,9 +57,18 @@ final class PageActions
 	public function attrs(array $attrs, array $node, RenderContext $ctx): array
 	{
 		$nodeId = (string) ($node['id'] ?? '');
+		// the target of a show / hide / toggle action: the client finds its element by id
+		if ($this->kit !== null && method_exists($this->kit, 'elementId') && isset($this->targets($ctx)[$nodeId])) {
+			$this->kit->elementId($node, $ctx, true);
+		}
+		$ids = self::ids($node['actions'] ?? []);
+		if ($ids === []) {
+			return $attrs;
+		}
 		$page = $this->page($ctx);
+		$chain = $this->chain($ctx, $nodeId, $ids);
 		$hrefFrom = null;
-		foreach (self::ids($node['actions'] ?? []) as $id) {
+		foreach ($ids as $id) {
 			$built = $this->place($ctx, $node, $id);
 			if ($built === null) {
 				continue;
@@ -74,10 +95,17 @@ final class PageActions
 			}
 			foreach ($r['attrs'] as $k => $v) {
 				if (isset($attrs[$k]) && $attrs[$k] !== $v) {
-					$ctx->addIssue(Issues::warning('trl_actions_duplicate_handler', "Node {$nodeId}: action {$id} sets {$k} already set by another action; the first value is used.", '/tree/nodes/' . JsonPointer::escape($nodeId) . '/actions', $nodeId));
+					// in a chain every consent action runs from the client config, in order
+					if (!($chain && $k === 'data-trl-consent')) {
+						$ctx->addIssue(Issues::warning('trl_actions_duplicate_handler', "Node {$nodeId}: action {$id} sets {$k} already set by another action; the first value is used.", '/tree/nodes/' . JsonPointer::escape($nodeId) . '/actions', $nodeId));
+					}
 					continue;
 				}
 				$attrs[$k] = $v;
+			}
+			if ((isset($client['vis']) || isset($client['set'])) && $this->kit !== null && method_exists($this->kit, 'clientVisibility')) {
+				$t = is_array($r['vis_target'] ?? null) && $r['vis_target']['persist'] ? $r['vis_target'] : null;
+				$this->kit->clientVisibility($ctx, $t['node'] ?? null, $t['el'] ?? null, $t !== null ? ['remember' => true] : []);
 			}
 			foreach ($r['behaviors'] as $b) {
 				$ctx->useScript('components', ['behaviors' => [$b]]);
@@ -86,10 +114,15 @@ final class PageActions
 			if (is_array($built['action']['url_params'] ?? null) && $built['action']['url_params'] !== []) {
 				$client['fwd'] = $this->params->action($page['rules'], $built['action']['url_params']);
 			}
-			$needed = isset($client['events']) || isset($client['tpl']) || isset($client['app']) || isset($client['consent']) || isset($client['fwd']);
+			$needed = isset($client['events']) || isset($client['tpl']) || isset($client['app']) || isset($client['consent']) || isset($client['fwd']) || isset($client['vis']) || isset($client['set']);
 			if ($needed || (($kind === 'internal' && $page['rules']['internal']) || ($kind === 'external' && $page['rules']['external']))) {
 				$client['node'] = $nodeId;
 				$client['action'] = $id;
+				if ($chain) {
+					// the client runs the consents of a chain from this config (in order), not from data-trl-consent —
+					// also when a client step was not built (its target is hidden)
+					$client['chain'] = true;
+				}
 				$ctx->useScript('events', ['actions' => [$nodeId . ':' . $id => $client]]);
 				$this->useParams($ctx);
 			}
@@ -146,7 +179,7 @@ final class PageActions
 		if (!is_array($entry)) {
 			return null;
 		}
-		$a = self::expand($entry, fn (string $rid): mixed => $this->resources->payload($ctx, $rid, 'action'));
+		$a = $this->expanded($ctx, $id);
 		if ($a === null) {
 			$ctx->addIssue(Issues::error('trl_actions_missing_resource', "Action {$id}: the shared action {$entry['ref']} does not exist, is not an action or belongs to another project.", self::path($id, 'ref')));
 		}
@@ -208,6 +241,7 @@ final class PageActions
 			$this->kit !== null ? fn (array $node, bool $require): ?string => $this->kit->elementId($node, $ctx, $require) : null,
 			[],
 			$this->buildDefaults(),
+			ResolveResult::removedNodes($ctx->state),
 		);
 		$p = ['bc' => $bc, 'rules' => $rules];
 		$ctx->put(self::BAG, $p);
@@ -223,6 +257,74 @@ final class PageActions
 			'map_provider' => (string) $get('actions.map_provider', 'google'),
 			'if_unpublished' => (string) $get('actions.if_unpublished', 'fallback'),
 		];
+	}
+
+	/**
+	 * Nodes of the page that show / hide / toggle actions of its nodes target (resolved from each node), once per render.
+	 *
+	 * @return array<string, true>
+	 */
+	private function targets(RenderContext $ctx): array
+	{
+		$t = $ctx->get(self::BAG . '.targets');
+		if (is_array($t)) {
+			return $t;
+		}
+		$t = [];
+		$nodes = is_array($ctx->state->doc['tree']['nodes'] ?? null) ? $ctx->state->doc['tree']['nodes'] : [];
+		$removed = ResolveResult::removedNodes($ctx->state);
+		foreach ($nodes as $nid => $n) {
+			foreach (self::ids(is_array($n) ? ($n['actions'] ?? []) : []) as $aid) {
+				$a = $this->expanded($ctx, $aid);
+				if (is_array($a) && in_array($a['type'] ?? null, ['show', 'hide', 'toggle'], true) && is_string($a['target'] ?? null)) {
+					$id = LibraryExpander::resolveRef($nodes, (string) $nid, $a['target'], $removed);
+					if ($id !== null && !array_key_exists($id, $removed)) {
+						$t[$id] = true;
+					}
+				}
+			}
+		}
+		$ctx->put(self::BAG . '.targets', $t);
+		return $t;
+	}
+
+	/**
+	 * A node whose actions include client steps (show / hide / toggle / set_var) runs them as a chain: a navigation
+	 * action (its type gives a link) may be only one and the last — the page is left after it (trl_actions_chain).
+	 *
+	 * @param list<string> $ids
+	 */
+	private function chain(RenderContext $ctx, string $nodeId, array $ids): bool
+	{
+		$types = [];
+		foreach ($ids as $id) {
+			$a = $this->expanded($ctx, $id);
+			$types[$id] = is_array($a) && is_string($a['type'] ?? null) ? $a['type'] : '';
+		}
+		if (array_intersect($types, ActionTypes::CLIENT_STEPS) === []) {
+			return false;
+		}
+		$links = array_keys(array_filter($types, fn (string $type): bool => ($this->types?->get($type)['link'] ?? false) === true));
+		$path = '/tree/nodes/' . JsonPointer::escape($nodeId) . '/actions';
+		if (count($links) > 1) {
+			$ctx->addIssue(Issues::error('trl_actions_chain', "Node {$nodeId}: actions " . implode(', ', $links) . ' all lead to an address; a chain with show / hide / toggle / set_var may have only one navigation action, the last one.', $path, $nodeId));
+		} elseif ($links !== [] && $links[0] !== array_key_last($types)) {
+			$ctx->addIssue(Issues::error('trl_actions_chain', "Node {$nodeId}: the navigation action {$links[0]} must be the last in node.actions — the actions after it would not run once the page is left.", $path, $nodeId));
+		}
+		return true;
+	}
+
+	/** An action of the page expanded (shared action), quietly (action() reports a missing shared action); memoized per render. */
+	private function expanded(RenderContext $ctx, string $id): ?array
+	{
+		$memo = $ctx->get(self::BAG . '.expanded');
+		$memo = is_array($memo) ? $memo : [];
+		if (!array_key_exists($id, $memo)) {
+			$entry = $ctx->state->doc['actions'][$id] ?? null;
+			$memo[$id] = is_array($entry) ? self::expand($entry, fn (string $rid): mixed => $this->resources->payload($ctx, $rid, 'action')) : null;
+			$ctx->put(self::BAG . '.expanded', $memo);
+		}
+		return $memo[$id];
 	}
 
 	/** @return list<string> */

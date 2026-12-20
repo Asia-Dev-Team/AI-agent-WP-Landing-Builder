@@ -9,6 +9,7 @@ use AsiaDevTeam\LandingBuilder\Components\ComponentRegistry;
 use AsiaDevTeam\LandingBuilder\Components\Icons;
 use AsiaDevTeam\LandingBuilder\Components\Kit;
 use AsiaDevTeam\LandingBuilder\Components\Ops\ComponentService;
+use AsiaDevTeam\LandingBuilder\Components\Tree\TreeSchema;
 use AsiaDevTeam\LandingBuilder\Core\Defaults;
 use AsiaDevTeam\LandingBuilder\Core\Errors;
 use AsiaDevTeam\LandingBuilder\Core\TrlException;
@@ -53,7 +54,7 @@ final class ComponentsController extends Controller
 		$this->route($base . '/{id}/move-to', 'POST', [$this, 'moveTo'], ['response' => 'component-change', 'summary' => 'Move to another landing of the same project (new ids): {landing, target_revision, parent?, index?, copy_refs?}; If-Match — this landing.', 'tags' => $t, 'params' => $pn, 'request' => 'component-transfer']);
 		$this->route($base . '/{id}/ungroup', 'POST', [$this, 'ungroup'], ['response' => 'component-change', 'request' => 'no-body', 'summary' => 'Replace the node by its children. If-Match: landing revision.', 'tags' => $t, 'params' => $pn]);
 		$this->route($base . '/{id}/save-to-library', 'POST', [$this, 'saveToLibrary'], ['response' => 'component-library-saved', 'summary' => 'Save the node (with "nodes" — a group of siblings) as a "component" resource of the project; replace_with_instance — a linked instance takes its place. If-Match: landing revision.', 'tags' => $t, 'params' => $pn, 'request' => 'component-library-save']);
-		$this->route('/registry/components', 'GET', [$this, 'registry'], ['response' => 'component-registry', 'summary' => 'Component types (base, composite): tags, children rules, content/props/params schemas, roles, behavior, accessibility, examples; ?project= — the project library too.', 'tags' => ['describe'], 'query' => ['project' => 'prj_…', 'category' => 'base|composite']]);
+		$this->route('/registry/components', 'GET', [$this, 'registry'], ['response' => 'component-registry', 'summary' => 'Component types (base, composite): tags, children rules, content/props/params schemas, roles, behavior, accessibility, examples; node visibility (hidden, bp, validity, initial, when); ?project= — the project library too.', 'tags' => ['describe'], 'query' => ['project' => 'prj_…', 'category' => 'base|composite']]);
 	}
 
 	private function svc(): ComponentService
@@ -147,6 +148,15 @@ final class ComponentsController extends Controller
 			'embed_providers' => $kit->embed->providers(),
 			'link_protocols' => $kit->urls->protocols(),
 			'behaviors' => ['accordion', 'tabs', 'slider', 'modal', 'nav', 'sticky', 'copy', 'embed'],
+			'visibility' => [
+				'hidden' => 'true — the node is not rendered at all',
+				'bp' => '{"base": false, "md": true} — hidden / shown per breakpoint (CSS of the style module)',
+				'validity' => '{from, to, tz, on_expire: hide|keep|fallback, fallback} — validity window (resolver)',
+				'initial' => 'visible (default) | hidden — state in the server HTML, also without JavaScript (hidden attribute)',
+				'when' => 'list of conditions, all must hold to show the node; decided in the browser before the first paint (assets/js/visibility.js in <head>): {"consent": granted|denied|pending|saved|not_saved, "category"?: "analytics"} | {"var": "<name>", "op": eq|ne|exists|absent, "value"?}',
+				'actions' => 'show / hide / toggle (target: node id, persist) and set_var (var: {name, value}, persist) — GET /registry/actions; a state remembered by persist wins over "when"',
+				'condition_schema' => TreeSchema::condition(),
+			],
 		];
 		$project = $this->queryString($r, 'project');
 		if ($project !== null) {
