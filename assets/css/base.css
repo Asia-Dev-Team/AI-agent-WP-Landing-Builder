@@ -1,0 +1,32 @@
+/*
+ * ai-agent-wp-landing-builder — page-level base styles of landings. Compiled (validated and
+ * minified) into the page CSS before the agent's styles. Only inside .trl-page (the <body> of a landing;
+ * the site theme is not loaded there). Element rules use :where() — specificity 0, any agent style wins.
+ * Component structure (visually hidden text, skip link, [hidden], media max-width…) is the components
+ * module's base CSS.
+ */
+.trl-page {
+	margin: 0;
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+	/* no horizontal scrolling caused by an overflowing element (clip keeps position: sticky working) */
+	overflow-x: clip;
+	/* safe areas of notched screens: var(--trl-safe-top) etc. or env(safe-area-inset-*) */
+	--trl-safe-top: env(safe-area-inset-top, 0px);
+	--trl-safe-right: env(safe-area-inset-right, 0px);
+	--trl-safe-bottom: env(safe-area-inset-bottom, 0px);
+	--trl-safe-left: env(safe-area-inset-left, 0px);
+}
+.trl-page *, .trl-page *::before, .trl-page *::after {
+	box-sizing: border-box;
+}
+.trl-page :where(input, button, textarea, select) {
+	font: inherit;
+}
+.trl-page :where(h1, h2, h3, h4, h5, h6, p, li, dd, figcaption, blockquote, td, th) {
+	overflow-wrap: break-word;
+}
+.trl-page :where(a, button, summary, [tabindex], input, select, textarea):focus-visible {
+	outline: 2px solid currentcolor;
+	outline-offset: 2px;
+}

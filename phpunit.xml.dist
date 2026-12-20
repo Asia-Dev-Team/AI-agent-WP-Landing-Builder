@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Unit tests of the plugin ai-agent-wp-landing-builder. Run: tools/test.sh (PHPUnit 13.5 on the local PHP 8.5). -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/13.5/phpunit.xsd"
+         bootstrap="tests/bootstrap.php"
+         recordTestRunHistory="false"
+         colors="false"
+         executionOrder="default"
+         beStrictAboutOutputDuringTests="true"
+         beStrictAboutChangesToGlobalState="false"
+         failOnRisky="true"
+         failOnWarning="true"
+         failOnNotice="true"
+         failOnDeprecation="true"
+         failOnPhpunitDeprecation="true"
+         failOnEmptyTestSuite="true"
+         displayDetailsOnAllIssues="true">
+    <testsuites>
+        <testsuite name="unit">
+            <directory>tests/unit</directory>
+        </testsuite>
+    </testsuites>
+
+    <!-- Tests that show known bugs of the core: not in the usual run;
+         to run them: tools/test.sh with the option group known-bug -->
+    <groups>
+        <exclude>
+            <group>known-bug</group>
+        </exclude>
+    </groups>
+
+    <source>
+        <include>
+            <directory>src</directory>
+        </include>
+    </source>
+
+    <php>
+        <ini name="error_reporting" value="-1"/>
+        <ini name="display_errors" value="1"/>
+        <ini name="memory_limit" value="512M"/>
+        <ini name="date.timezone" value="UTC"/>
+    </php>
+</phpunit>

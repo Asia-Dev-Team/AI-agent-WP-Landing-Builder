@@ -1,0 +1,3 @@
+.DS_Store
+# composer work folder of tools/vendor.sh (only vendor-prefixed/ is shipped)
+/vendor/
