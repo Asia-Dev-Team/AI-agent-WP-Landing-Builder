@@ -9,7 +9,7 @@
  * conditions "when" (all must hold to show it) → the server state.
  * Storage (localStorage; blocked or damaged — everything lives on the page only):
  *   trl_vis:<project> {"<node id>": true|false} — remembered states; trl_var:<project> {"<name>": value} — kept
- *   variables; trl_consent — decisions of the consent mechanism (events.js), read as is.
+ *   variables; trl_consent:<project> — decisions of the consent mechanism of the project (events.js), read as is.
  * API: TRL.visibility.show(el), .hide(el), .toggle(el), .run(step, source) — step {op, node, el, persist?},
  *   .set(name, value, persist), .get(name), .consent(category); diagnostics — TRL.visibility.debug.
  */
@@ -29,9 +29,9 @@
 	function dict() { return Object.create(null); }
 	var nodes = isMap(cfg.nodes) ? cfg.nodes : {};
 	var project = typeof cfg.project === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(cfg.project) ? cfg.project : 'none';
-	var KEY_VIS = 'trl_vis:' + project, KEY_VAR = 'trl_var:' + project, MAX = 200;
+	var KEY_VIS = 'trl_vis:' + project, KEY_VAR = 'trl_var:' + project, KEY_CONSENT = 'trl_consent:' + project, MAX = 200;
 	var NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/, NODE = /^[a-z][a-z0-9_-]{0,199}$/;
-	var D = { project: project, keys: { visibility: KEY_VIS, variables: KEY_VAR }, decided: {}, log: [], storage: true };
+	var D = { project: project, keys: { visibility: KEY_VIS, variables: KEY_VAR, consent: KEY_CONSENT }, decided: {}, log: [], storage: true };
 
 	function scalar(v) { return typeof v === 'boolean' || (typeof v === 'number' && isFinite(v)) || (typeof v === 'string' && v.length <= 500); }
 	function store() { try { return w.localStorage; } catch (e) { return null; } }
@@ -67,7 +67,7 @@
 	function consentState(cat) {
 		var c = dict();
 		try {
-			var s = store(), v = JSON.parse((s && s.getItem('trl_consent')) || '{}');
+			var s = store(), v = JSON.parse((s && s.getItem(KEY_CONSENT)) || '{}');
 			if (isMap(v)) { Object.keys(v).forEach(function (k) { c[k] = v[k] === true; }); }
 		} catch (e) { c = dict(); }
 		if (cat === 'all') { return own(c, '*') ? (c['*'] ? 'granted' : 'denied') : 'pending'; }

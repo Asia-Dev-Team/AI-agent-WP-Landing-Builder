@@ -96,7 +96,7 @@ final class ActionsSchemas
 				],
 			],
 			'consent' => [
-				'type' => 'object', 'additionalProperties' => false, 'minProperties' => 1, 'maxProperties' => 1, 'description' => 'consent: categories the visitor grants or withdraws ("all" — every category); grant or deny, not both.',
+				'type' => 'object', 'additionalProperties' => false, 'minProperties' => 1, 'maxProperties' => 1, 'description' => 'consent: categories the visitor grants or withdraws ("all" — every category of the page project); grant or deny, not both.',
 				'properties' => [
 					'grant' => ['type' => 'array', 'maxItems' => 20, 'uniqueItems' => true, 'items' => ['type' => 'string', 'pattern' => '^[a-z][a-z0-9_]{0,31}$']],
 					'deny' => ['type' => 'array', 'maxItems' => 20, 'uniqueItems' => true, 'items' => ['type' => 'string', 'pattern' => '^[a-z][a-z0-9_]{0,31}$']],

@@ -69,7 +69,8 @@ final class PageTemplate
 		if ($scripts === []) {
 			return '';
 		}
-		$config = ['mode' => $ctx->mode(), 'landing' => $ctx->options->landingId, 'version' => $ctx->options->versionId, 'modules' => $scripts];
+		// project: the client keeps the visitor's consent decision per project (events.js, trl_consent:<project>)
+		$config = ['mode' => $ctx->mode(), 'landing' => $ctx->options->landingId, 'project' => $ctx->options->projectId, 'version' => $ctx->options->versionId, 'modules' => $scripts];
 		$json = json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_THROW_ON_ERROR);
 		$out = '<script type="application/json" id="trl-config">' . $json . "</script>\n";
 		$modules = array_keys($scripts);

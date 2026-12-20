@@ -17,7 +17,7 @@ final class ApiSchemas
 	{
 		$s->add('action-registry', static fn (): array => [
 			'title' => 'Registry of actions (GET /registry/actions)',
-			'description' => 'types (id, title, description, required fields, produces_link, default_open, builtin), messengers, map_providers, url_params (base rules, locked denied names), placeholders, place_of_use, link_sources, chains (order of the actions of a node), client_steps, client_storage (localStorage keys of show / hide / toggle / set_var).',
+			'description' => 'types (id, title, description, required fields, produces_link, default_open, builtin), messengers, map_providers, url_params (base rules, locked denied names), placeholders, place_of_use, link_sources, chains (order of the actions of a node), client_steps, client_storage (localStorage keys of show / hide / toggle / set_var and of consent decisions, per project).',
 			'type' => 'object',
 			'properties' => [
 				'types' => [

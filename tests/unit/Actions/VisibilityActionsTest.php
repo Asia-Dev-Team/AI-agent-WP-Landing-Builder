@@ -101,6 +101,7 @@ final class VisibilityActionsTest extends ActionsTestCase
 		self::assertSame(ActionTypes::CLIENT_STEPS, $registry['client_steps']);
 		self::assertStringContainsString('trl_vis:<project_id>', $registry['client_storage']['visibility']);
 		self::assertStringContainsString('trl_var:<project_id>', $registry['client_storage']['variables']);
+		self::assertStringContainsString('trl_consent:<project_id>', $registry['client_storage']['consent'], 'consent decisions are kept per project');
 		self::assertStringContainsString('only one', $registry['chains']);
 		foreach (['trl_actions_chain', 'trl_actions_target_node', 'trl_actions_target_hidden'] as $code) {
 			self::assertArrayHasKey($code, Errors::catalog(), $code);

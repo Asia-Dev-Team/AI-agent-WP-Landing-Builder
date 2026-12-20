@@ -123,7 +123,7 @@ final class TreeSchema
 		return [
 			'type' => 'object',
 			'additionalProperties' => false,
-			'description' => '{"consent": granted|denied|pending|saved|not_saved, "category"?} — the decision of the consent mechanism (localStorage trl_consent, read as is; pending = not_saved: no decision for the category) | {"var": "<name>", "op": eq|ne|exists|absent, "value"?} — a client variable set by an action of type set_var (values compared as strings).',
+			'description' => '{"consent": granted|denied|pending|saved|not_saved, "category"?} — the decision of the consent mechanism (localStorage trl_consent:<project_id> of the page project, read as is; pending = not_saved: no decision for the category) | {"var": "<name>", "op": eq|ne|exists|absent, "value"?} — a client variable set by an action of type set_var (values compared as strings).',
 			'oneOf' => [
 				['required' => ['consent'], 'not' => ['anyOf' => [['required' => ['var']], ['required' => ['op']], ['required' => ['value']]]]],
 				['required' => ['var', 'op'], 'not' => ['anyOf' => [['required' => ['consent']], ['required' => ['category']]]]],
@@ -132,7 +132,7 @@ final class TreeSchema
 			'then' => ['required' => ['value']],
 			'properties' => [
 				'consent' => ['enum' => ['granted', 'denied', 'pending', 'saved', 'not_saved'], 'description' => 'granted / denied / pending — state of the category; saved — the visitor decided (granted or denied), not_saved — no decision yet.'],
-				'category' => ['type' => 'string', 'pattern' => '^[a-z][a-z0-9_]{0,31}$', 'description' => 'Consent category as in the consent mechanism (analytics, marketing or your own); default analytics; "all" — the decision given for every category at once.'],
+				'category' => ['type' => 'string', 'pattern' => '^[a-z][a-z0-9_]{0,31}$', 'description' => 'Consent category as in the consent mechanism (analytics, marketing or your own); default analytics; "all" — the decision given for every category of the project at once.'],
 				'var' => ['type' => 'string', 'pattern' => self::VAR_NAME, 'description' => 'Name of a client variable (action set_var).'],
 				'op' => ['enum' => ['eq', 'ne', 'exists', 'absent'], 'description' => 'eq / ne — equal / not equal to "value" (a missing variable is not equal); exists / absent — set or not.'],
 				'value' => ['type' => ['string', 'number', 'boolean'], 'maxLength' => self::VAR_VALUE_MAX, 'description' => 'Value for eq / ne.'],

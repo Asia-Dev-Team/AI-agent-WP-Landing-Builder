@@ -83,7 +83,7 @@ final class ActionTypes
 		],
 		'consent' => [
 			'title' => 'Analytics consent',
-			'description' => '"consent": {grant: [categories] | deny: [categories]} — the visitor gives or withdraws consent; connections waiting for it load at once. Categories: analytics, marketing, or your own; "all" — every category.',
+			'description' => '"consent": {grant: [categories] | deny: [categories]} — the visitor gives or withdraws consent; connections waiting for it load at once. Categories: analytics, marketing, or your own; "all" — every category. The decision is kept per project of the page (localStorage trl_consent:<project_id>).',
 			'required_any' => [['consent']],
 			'link' => false,
 			'open' => 'same',

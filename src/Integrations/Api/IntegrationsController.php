@@ -36,7 +36,7 @@ final class IntegrationsController extends Controller
 		return [
 			'providers' => array_values(array_map(static fn ($a): array => $a->describe(), $this->c->get(Providers::class)->all())),
 			'triggers' => ['immediate', 'interaction', 'idle', 'consent'],
-			'consent' => 'load.consent {required, category} (or trigger consent): the connection waits for window.TRL.consent("<category>", true) or an action of type consent; the choice is kept in localStorage (trl_consent), "all" — every category. Withdrawn consent: nothing more is sent to such connections and the adapters are told (GA4 consent update, Meta fbq consent revoke, Clarity consent).',
+			'consent' => 'load.consent {required, category} (or trigger consent): the connection waits for window.TRL.consent("<category>", true) or an action of type consent; the choice is kept per project of the page in localStorage (trl_consent:<project_id>), "all" — every category of this project. Withdrawn consent: nothing more is sent to such connections and the adapters are told (GA4 consent update, Meta fbq consent revoke, Clarity consent).',
 			'inheritance' => 'Resources of type integration with scope "project" go to every landing of the project; a landing turns them off (integrations.disabled) or all of them (integrations.inherit false) and adds its own (integrations.connections).',
 		];
 	}

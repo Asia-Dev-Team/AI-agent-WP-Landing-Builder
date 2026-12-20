@@ -358,7 +358,7 @@ final class Examples
 				'id' => 'landing-consent-banner',
 				'entity' => 'landing',
 				'title' => 'Consent banner: allow / refuse, then hide',
-				'description' => 'PATCH /landings/{id} (JSON Merge Patch, If-Match) over the full landing example: the banner is ordinary nodes (any design and text). In the HTML it is hidden (visibility.initial: hidden — also without JavaScript); before the first paint it is shown while the visitor has no decision (visibility.when: consent not_saved, category all). Each button runs its actions in order (chain): consent, then hide. The decision itself is kept by the consent mechanism (trl_consent): after a reload and on other landings the banner stays hidden. Check: GET /landings/{id}/validate, GET /landings/{id}/html (hidden, <script id="trl-visibility"> in <head>).',
+				'description' => 'PATCH /landings/{id} (JSON Merge Patch, If-Match) over the full landing example: the banner is ordinary nodes (any design and text). In the HTML it is hidden (visibility.initial: hidden — also without JavaScript); before the first paint it is shown while the visitor has no decision (visibility.when: consent not_saved, category all). Each button runs its actions in order (chain): consent, then hide. The decision itself is kept by the consent mechanism per project (trl_consent:<project_id>): after a reload and on other landings of the project the banner stays hidden; a landing of another project asks again. Check: GET /landings/{id}/validate, GET /landings/{id}/html (hidden, <script id="trl-visibility"> in <head>).',
 				'route' => 'PATCH /landings/{id}',
 				'schema' => 'landing-patch',
 				'value' => ['actions' => [

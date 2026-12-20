@@ -44,8 +44,8 @@ final class ActionsController extends Controller
 			'client_storage' => [
 				'visibility' => 'trl_vis:<project_id> — {"<node id>": true|false}, states remembered by show / hide / toggle with persist; applied before the first paint to nodes with visibility.when and to the nodes persist actions of the page target (a remembered state wins over visibility.when)',
 				'variables' => 'trl_var:<project_id> — {"<name>": value}, variables of set_var with persist (without persist — until the page is left)',
-				'consent' => 'trl_consent — decisions of the consent mechanism, read as is by visibility.when (not changed)',
-				'unavailable' => 'localStorage blocked or damaged data: states and variables live only on the page',
+				'consent' => 'trl_consent:<project_id> — {"<category>": true|false, "*": true|false}, decisions of the consent mechanism per project of the page (TRL.consent, actions of type consent; "all" — every category of this project only), read as is by visibility.when; the old site-wide key trl_consent is not read',
+				'unavailable' => 'localStorage blocked or damaged data: states, variables and consent decisions live only on the page',
 			],
 		];
 	}

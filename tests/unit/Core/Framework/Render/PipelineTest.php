@@ -197,7 +197,7 @@ final class PipelineTest extends CoreTestCase
         self::assertSame(['trl_resolved', 'trl_style_w'], array_column($r->issues, 'code'));
         self::assertSame(['meta:name=viewport', 'title', 'font:f'], array_map(static fn (HeadTag $t): ?string => $t->key, $r->head), 'порядок по order: viewport 5, title 10, font 20');
         self::assertStringContainsString(self::VIEWPORT . "\n<title>T</title>\n<link rel=\"preload\" href=\"/f.woff2\" as=\"font\">\n<style id=\"trl-css\">.a{b:c}</style>", $r->html);
-        self::assertStringContainsString('id="trl-config">{"mode":"preview","landing":"lnd_1","version":null,"modules":{"events"', $r->html);
+        self::assertStringContainsString('id="trl-config">{"mode":"preview","landing":"lnd_1","project":"prj_1","version":null,"modules":{"events"', $r->html, 'the project of the page: events.js keeps consent per project (trl_consent:<project>)');
         self::assertSame(self::VIEWPORT . "\n<title>T</title>\n<link rel=\"preload\" href=\"/f.woff2\" as=\"font\">", $r->headHtml());
     }
 

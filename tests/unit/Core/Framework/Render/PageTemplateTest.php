@@ -203,11 +203,11 @@ final class PageTemplateTest extends CoreTestCase
     public function testScriptsConfigOnlyWhenModuleFileIsMissing(): void
     {
         $this->useUploads();
-        $ctx = $this->ctx([], new RenderOptions(mode: RenderContext::PREVIEW, landingId: 'lnd_1', versionId: 'ver_2'));
+        $ctx = $this->ctx([], new RenderOptions(mode: RenderContext::PREVIEW, landingId: 'lnd_1', projectId: 'prj_1', versionId: 'ver_2'));
         $ctx->useScript('trl-missing-module', ['a' => '</script><b>&']);
         $html = PageTemplate::html(new ComputedState([]), $ctx, [], '', '<p>x</p>');
         self::assertStringContainsString(
-            '<script type="application/json" id="trl-config">{"mode":"preview","landing":"lnd_1","version":"ver_2","modules":{"trl-missing-module":{"a":"\u003C/script\u003E\u003Cb\u003E\u0026"}}}</script>' . "\n</body>",
+            '<script type="application/json" id="trl-config">{"mode":"preview","landing":"lnd_1","project":"prj_1","version":"ver_2","modules":{"trl-missing-module":{"a":"\u003C/script\u003E\u003Cb\u003E\u0026"}}}</script>' . "\n</body>",
             $html
         );
         self::assertStringNotContainsString('<script src=', $html, 'файла модуля нет — ни сборки, ни тега');

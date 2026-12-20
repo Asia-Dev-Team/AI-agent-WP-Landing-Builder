@@ -1,6 +1,6 @@
 /*!
  * AI-agent WP Landing Builder — client core of actions, URL parameters, analytics and events (module F).
- * Config: <script type="application/json" id="trl-config"> → modules.events =
+ * Config: <script type="application/json" id="trl-config"> → project (ID of the page project) and modules.events =
  *   {test?, params?, actions?: {"<node>:<action>": place}, connections?, events?, nodes?, idle_ms?}.
  * The server HTML works without this file: links are plain <a href>. The script adds visit parameters to links,
  * fills URL templates, loads analytics adapters (their URLs come in the config) by their triggers and consent and
@@ -9,6 +9,8 @@
  * Chains: a click runs the places of an element in the order of its actions; in a chain (place.chain — the node
  * has show / hide / toggle / set_var actions; place.vis — show / hide / toggle, place.set — client variable, executed
  * by TRL.visibility, assets/js/visibility.js) the consent of every place runs in that order too.
+ * Consent: localStorage trl_consent:<project> {"<category>": true|false, "*": true|false} — per project of the page
+ *   (config "project"); storage blocked or damaged — the decision lives on the page only.
  * Diagnostics: window.TRL.debug {test, visit, log, sent, errors, connections}.
  * API: TRL.events.track(eventId, params), TRL.consent(category, granted).
  */
@@ -18,11 +20,15 @@
 	var TRL = w.TRL = w.TRL || {};
 	if (TRL.events) { return; }
 
-	var cfg = {};
+	var cfg = {}, root = {};
 	try {
 		var cfgEl = d.getElementById('trl-config');
-		cfg = ((JSON.parse(cfgEl ? cfgEl.textContent : '{}') || {}).modules || {}).events || {};
-	} catch (e) { cfg = {}; }
+		root = JSON.parse(cfgEl ? cfgEl.textContent : '{}') || {};
+		cfg = (root.modules || {}).events || {};
+	} catch (e) { cfg = {}; root = {}; }
+	// project of the page (config "project", like trl-visibility): the consent decision is kept per project
+	var project = typeof root.project === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(root.project) ? root.project : 'none';
+	var KEY_CONSENT = 'trl_consent:' + project;
 
 	function dict() { return Object.create(null); }
 	function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
@@ -169,9 +175,11 @@
 	}
 
 	// ------------------------------------------------------------ consent
+	// one decision per project of the site (trl_consent:<project>); "all" (*) acts inside this project only; the old
+	// site-wide key trl_consent is neither read nor removed
 	var consent = dict();
 	try {
-		var stored = JSON.parse(w.localStorage.getItem('trl_consent') || '{}') || {};
+		var stored = JSON.parse(w.localStorage.getItem(KEY_CONSENT) || '{}') || {};
 		Object.keys(stored).forEach(function (k) { consent[k] = stored[k] === true; });
 	} catch (e) { consent = dict(); }
 	function allowed(cat) { return consent[cat] === true || (consent['*'] === true && consent[cat] !== false); }
@@ -181,7 +189,7 @@
 	TRL.consent = function (cat, granted) {
 		cat = String(cat).trim();
 		if (cat === 'all') { consent = dict(); consent['*'] = !!granted; } else { consent[cat] = !!granted; }
-		try { w.localStorage.setItem('trl_consent', JSON.stringify(consent)); } catch (e) { /* private mode */ }
+		try { w.localStorage.setItem(KEY_CONSENT, JSON.stringify(consent)); } catch (e) { /* private mode */ }
 		log('consent', { category: cat, granted: !!granted });
 		conns.forEach(function (c) {
 			if (!needsConsent(c) || (cat !== 'all' && category(c) !== cat)) { return; }
